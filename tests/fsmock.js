@@ -35,6 +35,7 @@ window.__FBMOCK = (() => {
     async setDoc(ref, data) {
       const s = ref.path.split('/');
       if (s[0] === 'groups' && s.length === 2 && !store.has(ref.path) && (!user || data.owner !== user.uid)) throw { code: 'permission-denied' };
+      if (s[0] === 'groups' && s.length === 4 && (!member(s[1]) || !['notes', 'places', 'walks', 'pics'].includes(s[2]) || data.by !== user.uid || !s[3].startsWith(user.uid + '_') || (s[2] === 'pics' && String(data.d || '').length >= 400000))) throw { code: 'permission-denied' };   // as the rules
       log.push(['set', ref.path]); store.set(ref.path, clone(data)); emitAll();
     },
     async updateDoc(ref, up) {
@@ -48,7 +49,7 @@ window.__FBMOCK = (() => {
       log.push(['update', ref.path, Object.keys(up).join(',')]); store.set(ref.path, cur); emitAll();
     },
     async deleteDoc(ref) { log.push(['delete', ref.path]); store.delete(ref.path); emitAll(); },
-    async getDoc(ref) { return snapDoc(ref.path); },
+    async getDoc(ref) { if (!canRead(ref.path)) throw { code: 'permission-denied' }; return snapDoc(ref.path); },
     writeBatch: () => { const ops = []; return { set: (r, d) => ops.push(['set', r.path, clone(d)]), delete: r => ops.push(['del', r.path]), commit: async () => {
       for (const [o, p, d] of ops) {
         const s = p.split('/');
