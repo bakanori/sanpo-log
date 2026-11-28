@@ -91,6 +91,9 @@ function openSheet() {
   $('#sheet').classList.add('open'); document.body.classList.add('sheet-open');
   Pane.after('sheet');
   if (Pane.scrollTo != null) { const y = Pane.scrollTo; Pane.scrollTo = null; setTimeout(() => { $('#sheet .pbody').scrollTop = y; }, 30); }
+  if (composeNext && Date.now() - composeNext.t < 20000) { const c = composeNext; composeNext = null; composeOn(c.from, c.d, true); }
+  else if (document.body.classList.contains('composing')) composeOn(composeFrom, composeDay);
+  composeNext = null;
   shopAfterOpen();
 }
 
@@ -115,6 +118,7 @@ function buildScope() {
 function paintWhere() {   // 場所：稲村ガ崎四丁目 ▾ — where this memo goes (and whether it has your position)
   const b = $('#fWhere'); if (!b || !formKey) return;
   b.textContent = `場所：${formShop ? (formShop.n || '寄ったところ') + '・' : ''}${placeName(formKey) || ''}${formLoc && !formShop ? '・位置あり' : ''} ▾`;
+  paintCompose();
   b.classList.toggle('on', !!formShop);
   b.setAttribute('aria-expanded', $('#fWhereBox').classList.contains('open') ? 'true' : 'false');
 }
@@ -314,7 +318,7 @@ const mkBtn = (txt, cls, fn, title) => { const b = document.createElement('butto
 function entryNode(n, opt = {}) {
   if (opt.other) return otherEntry(n, opt);
   const d = document.createElement('div'); d.className = 'entry'; d.dataset.id = n.id;
-  d.innerHTML = `<div class="meta"><span class="d"></span></div><div class="acts"><button class="ad" type="button" aria-label="写真を足す">＋写真</button><button class="ed" type="button">なおす</button></div><div class="pl"></div><div class="t"></div><div class="dx"></div><div class="shr"></div><div class="ph"></div><div class="tg"></div>`;
+  d.innerHTML = `<div class="meta"><span class="d"></span></div><div class="acts"><button class="ad" type="button">写真を足す</button><button class="ed" type="button">なおす</button></div><div class="pl"></div><div class="t"></div><div class="dx"></div><div class="shr"></div><div class="ph"></div><div class="tg"></div>`;
   d.classList.add('own');
   d.querySelector('.d').textContent = (opt.timeOnly ? (n.at || '--:--') : fmtDay(n.d) + (n.at ? '  ' + n.at : ''));
   const meta = d.querySelector('.meta');
@@ -597,11 +601,44 @@ function paintWbar() {
   b.classList.toggle('draft', !!t);
   b.querySelector('span').textContent = t ? '書きかけ：' + t : (W < 720 ? 'ここに、ひとこと' : 'ここに、ひとこと（新しいメモ）');
 }
-function unfoldForm() {
-  const f = $('#sForm'); f.classList.remove('collapsed'); f.classList.add('opening');
-  setTimeout(() => f.classList.remove('opening'), 300);
-  $('#fText').focus();
+function unfoldForm() { composeOn(composeFrom || 'place'); }
+/* ＋ (v2.18.0): one way in. The place's sheet turns into the writing page — いつ・どこ on top, then ひとこと,
+   写真・寄ったところ・写真のリンク・道のり. From a day: いつ is that day, and 写真 is 写真をまとめて. */
+let composeNext = null, composeFrom = null, composeDay = null;
+function composeOn(from, d, fresh) {
+  composeFrom = from || 'place'; composeDay = d || null;
+  const f = $('#sForm');
+  $('#sheet').classList.add('writing'); document.body.classList.add('composing'); document.body.classList.toggle('composing-day', !!d);
+  f.classList.remove('collapsed', 'canfold');
+  if (fresh) { $('#fWhereBox').classList.remove('open'); $('#fPhotoBox').classList.remove('open'); f.classList.add('opening'); setTimeout(() => f.classList.remove('opening'), 300); }
+  if (d) { $('#fDate').value = d; if (fresh) $('#fTime').value = ''; } else if (fresh) { $('#fDate').value = today(); $('#fTime').value = ''; }   // a new one starts from today
+  if (fresh) $('#fWhenRow').classList.remove('open');
+  paintWhen(); paintWhere(); paintPick();
+  if (fresh) setTimeout(() => $('#fText').focus(), W < 720 ? 380 : 60);
 }
+function composeOff() {
+  $('#sheet').classList.remove('writing'); document.body.classList.remove('composing', 'composing-day');
+  composeFrom = null; composeDay = null;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+function paintCompose() {   // いつ ・ どこ
+  if (!$('#cWhen')) return;
+  const d = $('#fDate').value || today(), t = $('#fTime').value, custom = W >= 720 || $('#fWhenRow').classList.contains('open') || !!composeDay;
+  $('#cWhen').textContent = (!custom || d === today() ? '今日' : fmtDay(d)) + (custom && t ? ' ' + t : '');
+  const k = formKey || (S.sel && S.sel.key);
+  $('#cWhere').textContent = (formShop ? (formShop.n || '寄ったところ') + '・' : '') + (k ? placeName(k) || placeLabel(k) : '');
+}
+$('#cX').onclick = () => {   // close: back to where you were
+  const from = composeFrom; composeOff();
+  if (from === 'place') return;
+  if (Pane.stack.length) Pane.back(); else closePanel('sheet');
+};
+$('#cWhenCh').onclick = () => $('#fWhen').onclick();   // the date row comes out (and goes away again)
+$('#cWhereCh').onclick = () => $('#fWhere').onclick();
+$('#fShopT').onclick = () => { $('#fWhereBox').classList.add('open'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); setTimeout(() => fShop.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };
+$('#fLinkT').onclick = () => { $('#fPhotoBox').classList.add('open'); $('#fWhereBox').classList.remove('open'); paintWhere(); paintPick(); $('#fIgPaste').click(); };
+$('#fGpxT').onclick = () => pickGPX();
+$('#fBulkT').onclick = () => { const d = composeDay || today(); pickBulk(() => openWalk(d)); };
 function foldForm() { if (!hasMemosHere()) return; $('#sForm').classList.add('collapsed'); paintWbar(); document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
 $('#fOpen').onclick = unfoldForm;
 $('#fFold').onclick = foldForm;
@@ -655,7 +692,7 @@ $('#sForm').onsubmit = ev => {
   const shareTo = GR.live().filter(G => shareGids().includes(G.gid));
   const tags = uniq([...(pc ? fTags.get() : []), ...hashtags(t + ' ' + x), ...shareTo.map(G => G.gtag())]);
   if (!t && !x && !links.length && !formThumbs.length && !shop) { $('#fText').focus(); toast('メモを書いてください'); return; }
-  const custom = pc || $('#fWhenRow').classList.contains('open');   // phone: only when ◷ was opened
+  const custom = pc || $('#fWhenRow').classList.contains('open') || !!composeDay;   // phone: only when ◷ was opened (or written from a day)
   const d = custom ? ($('#fDate').value || today()) : today();
   const at = custom && $('#fTime').value ? $('#fTime').value : (d === today() ? nowHM() : '');
   const k = formKey || S.sel.key;
@@ -670,6 +707,10 @@ $('#sForm').onsubmit = ev => {
   toast((d !== today() ? `${d.slice(5).replace('-', '/')}の分として、` : '') + (k === S.sel.key ? 'のこしました' : `${placeName(k)} にのこしました`) + (shareTo.length ? `（${shareTo.map(gLabel).join('・')}にも）` : ''));
   burst(k, pt);
   $('#sForm').classList.add('canfold', 'collapsed'); paintWbar();   // just saved one here: back to reading
+  const from = composeFrom; composeOff(); $('#fDate').value = today(); paintWhen();
+  const top = Pane.stack[Pane.stack.length - 1];
+  if (from === 'day' && top && top.id === 'wsheet') Pane.back();   // back to the day: the memo is there
+  else { pendingNote = { id: nid, by: null }; renderEntries(); }
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 };
 [$('#fText'), $('#fDetail')].forEach(t => t.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#sForm').requestSubmit(); } }));
@@ -722,6 +763,7 @@ $('#fText').addEventListener('paste', e => {   // pasting a link into the memo p
 function paintWhen() {
   const d = $('#fDate').value || today(), t = $('#fTime').value, open = $('#fWhenRow').classList.contains('open');
   const b = $('#fWhen'); b.textContent = '日付：' + (d === today() ? '今日' : d.slice(5).replace('-', '/')) + (t ? ' ' + t : '');
+  paintCompose();
   b.classList.toggle('on', open && (d !== today() || !!t));
 }
 $('#fWhen').onclick = () => { const r = $('#fWhenRow'); r.classList.toggle('open'); if (!$('#fDate').value) $('#fDate').value = today(); paintWhen(); if (r.classList.contains('open')) $('#fDate').focus(); };
@@ -1034,14 +1076,14 @@ function shopAfterOpen() {   // the sheet has opened: finish what was waiting fo
     if (g.when) $('#fWhenRow').classList.add('open');
     if (g.links && !$('#fLinks').value) { $('#fLinks').value = g.links; paintLinks(); }
     fShop.name(g.name); paintWhen(); paintWbar();
-    $('#sForm').classList.remove('collapsed'); $(g.box === 'photo' ? '#fPhotoBox' : '#fWhereBox').classList.add('open'); paintWhere(); paintPick();
+    composeOn('place'); $(g.box === 'photo' ? '#fPhotoBox' : '#fWhereBox').classList.add('open'); paintWhere(); paintPick();
   }
   if (pendingShop && pendingShop.k === S.sel.key) {
     const ps = pendingShop; pendingShop = null;
     setFormShop(ps.p, ps.k);
     if (ps.p.ll) { setFormLoc([ps.p.ll[0], ps.p.ll[1], 0]); dropPin(ps.p.ll, ps.k); }
     if (!$('#fText').value.trim()) $('#fText').value = ps.p.n || '';
-    $('#sForm').classList.remove('collapsed'); $('#fWhereBox').classList.add('open'); paintWhere(); paintWbar();
+    composeOn(composeFrom || 'place'); $('#fWhereBox').classList.add('open'); paintWhere(); paintWbar();
     setTimeout(() => { burst(ps.k, placePoint(ps.k, formLoc)); toast(`${ps.p.n || '寄ったところ'} を付けました。${placeName(ps.k)} にしました` + (ps.drop ? '（いまの位置は、はずしました）' : '') + (ps.sure ? '' : '。町だけ、たしかめてください'), 3400); }, 650);
   }
   if (pendingEdit) {
