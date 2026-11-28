@@ -266,7 +266,35 @@ body.sp .pc-only{display:none!important}
 #fab:active{transform:scale(.9)}
 #fab small{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font:9px/1 var(--mono);letter-spacing:.12em;color:var(--accent);white-space:nowrap}
 body.sp #fab{display:flex}
-body.sp.sheet-open #fab,body.sp.drawer-open #fab,body.sp.wsheet-open #fab{transform:scale(0);pointer-events:none}
+/* ＋ (v2.18.0): one, on every screen — phone and computer, over the pages too; it waits while you write */
+#fab{z-index:12}
+body:not(.sp) #fab{display:flex;right:28px;bottom:28px}
+body:not(.sp):is(.sheet-open,.wsheet-open,.drawer-open) #fab{right:calc(460px + 28px)}
+body.composing #fab,body.editing #fab{display:none!important}
+body.sp:is(.sheet-open,.wsheet-open,.drawer-open) .pbody{padding-bottom:calc(96px + var(--safe-b))}
+#fOpen,#fFold{display:none!important}
+/* the writing page (v2.18.0): the place's sheet, いつ・どこ on top */
+#sForm{display:none}
+#cHead{display:none;position:relative;padding:16px 24px 0}
+#sheet.writing .phead,#sheet.writing .pbody{display:none!important}
+#sheet.writing #cHead{display:block}
+#sheet.writing #sForm{display:block;border-top:0;padding-top:6px}
+#sheet.writing #fWhenRow{display:none}
+#sheet.writing #fWhenRow.open{display:flex}
+#sheet.writing .compose{margin-bottom:10px}
+#cHead .ctx{display:flex;align-items:center;gap:12px;font-size:16px;color:var(--ink);min-height:40px;padding-right:48px;min-width:0}
+#cHead .k{font:10px/1 var(--mono);letter-spacing:.12em;color:var(--mute);width:28px;flex:none}
+#cHead b{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cHead .ch{flex:none;font-size:12px;color:#8f8f88;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#cfcfc8;padding:8px 4px}
+#cHead .x{top:12px;right:14px}
+#sheet.writing .ftools{flex-wrap:wrap}
+#sheet.writing #fWhen,#sheet.writing #fWhere{display:none!important}
+.ftools .tl.cm{display:none}
+#sheet.writing .ftools .tl.cm{display:inline-block}
+#sheet.writing #fBulkT,body.composing-day #sheet.writing #fPick{display:none}
+body.composing-day #sheet.writing #fBulkT{display:inline-block}
+#fWhereBox .chint{display:none}
+#sheet.writing #fWhereBox .chint{display:block;margin:8px 0 0;font-size:11px;color:var(--mute);line-height:1.6}
 #gMe{pointer-events:none}
 #meAcc{fill:rgba(255,79,0,.12);stroke:rgba(255,79,0,.55);stroke-width:.8;vector-effect:non-scaling-stroke}
 #meRing{fill:none;stroke:#fff;stroke-linecap:round}
@@ -682,8 +710,10 @@ body.rec .brand i{animation:pulse 1.6s infinite}
   #store{display:none!important}
   .brand{padding:11px 14px 11px 0;margin:-11px -14px -11px 0;min-width:44px;min-height:44px}
   #memoHere{min-height:34px;padding:0 13px;font-size:11px}
-  #fab{left:0;right:0;margin:0 auto;bottom:calc(14px + var(--safe-b));width:max-content;height:52px;border-radius:26px;padding:0 22px 0 18px;gap:8px;align-items:center;font-size:26px}
-  #fab small{position:static;transform:none;font:500 14px/1 var(--sans);letter-spacing:.06em;color:#fff}
+  #fab{left:0;right:0;margin:0 auto;bottom:calc(10px + var(--safe-b));width:60px;height:60px;border-radius:50%;padding:0;justify-content:center;align-items:center;font-size:36px}   /* ＋: one round button, the same place on every screen */
+  #sheet.writing{height:auto!important;max-height:92vh;max-height:92dvh;overflow:auto}
+  #cHead .ch{min-height:40px;display:inline-flex;align-items:center}
+  #sheet.writing .ftools .tl{min-height:40px}
   #recBtn{right:14px;bottom:calc(14px + var(--safe-b));height:52px;border-radius:26px;font-size:14px}
   #recBtn span small{display:none}
   body.sp.rec #recBtn{left:14px;right:auto}
