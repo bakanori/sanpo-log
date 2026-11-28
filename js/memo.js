@@ -7,7 +7,7 @@
 'use strict';
 
 /* ---------- selection + memo sheet ---------- */
-let pendingSel = null;
+let pendingSel = null, pendingNote = null;
 function select(sel) {
   S.sel = sel;
   if (!sel) { $('#selp').removeAttribute('d'); return; }
@@ -323,7 +323,7 @@ function entryNode(n, opt = {}) {
   const sg = GR.sharedTo(n);
   if (sg.length) { const sh = whoChip(GR.me()); sh.firstChild.style.background = sg[0].color(GR.me()); sh.lastChild.textContent = '共有中'; sh.title = `「${sg.map(G => G.g.name).join('」「')}」に共有しています`; meta.appendChild(sh); }
   const pl = d.querySelector('.pl');
-  if (opt.place) { pl.appendChild(mkBtn(placeLabel(n.k) + ' ›', 'plink', () => jumpTo(n.k))); } else pl.remove();
+  if (opt.place) { pl.appendChild(mkBtn(placeLabel(n.k) + ' ›', 'plink', () => jumpTo(n.k, n.id))); } else pl.remove();
   d.querySelector('.t').textContent = n.t || (n.x ? '' : n.w ? withText(n) : (n.im || []).length ? '（写真だけ）' : '（メモなし）');
   if (n.w && n.t) d.querySelector('.t').before(el2('div', 'wline', withText(n)));
   d.querySelector('.dx').textContent = n.x || '';
@@ -376,13 +376,13 @@ function addPhotoUI(node, n) {
   node.appendChild(box);
 }
 function otherEntry(n, opt) {   // someone else's memo in the group: read only, no GPS
-  const d = document.createElement('div'); d.className = 'entry other';
+  const d = document.createElement('div'); d.className = 'entry other'; d.dataset.id = n.id || ''; d.dataset.by = n.by || '';
   d.innerHTML = `<div class="meta"></div><div class="acts"></div><div class="pl"></div><div class="t"></div><div class="dx"></div><div class="shr"></div><div class="ph"></div><div class="tg"></div>`;
   const meta = d.querySelector('.meta');
   meta.appendChild(whoChip(n.by));
   const dt = document.createElement('span'); dt.className = 'd'; dt.textContent = fmtDay(n.d) + (n.at ? '  ' + n.at : ''); meta.appendChild(dt);
   const pl = d.querySelector('.pl');
-  if (opt.place) pl.appendChild(mkBtn(placeLabel(n.k) + ' ›', 'plink', () => jumpTo(n.k))); else pl.remove();
+  if (opt.place) pl.appendChild(mkBtn(placeLabel(n.k) + ' ›', 'plink', () => jumpTo(n.k, n.id, n.by))); else pl.remove();
   d.querySelector('.t').textContent = n.t || (n.x ? '' : withText(n));
   if (n.w && n.t) d.querySelector('.t').before(el2('div', 'wline', withText(n)));
   d.querySelector('.dx').textContent = n.x || '';
@@ -514,6 +514,16 @@ function editEntry(node, n) {   // なおす: the same order and words as writin
   node.querySelectorAll('textarea').forEach(t => t.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } }));
   (W < 720 ? q('.eT') : q('.eX')).focus();
 }
+function lightNote() {   // after jumpTo(k, id): the memo you pressed, in the middle and lit for a moment
+  const p = pendingNote; pendingNote = null; if (!p) return;
+  setTimeout(() => {
+    const own = !p.by || p.by === GR.me();
+    const e = [...document.querySelectorAll('#sEntries .entry')].find(x => x.dataset.id === p.id && (own ? x.classList.contains('own') : x.dataset.by === p.by));
+    if (!e) return;
+    e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    e.classList.add('lit'); setTimeout(() => e.classList.remove('lit'), 1600);
+  }, 380);
+}
 function renderEntries() {
   if (!S.sel || editing) return;
   const k = S.sel.key, own = IX.byPlace.get(k) || [];
@@ -530,14 +540,14 @@ function renderEntries() {
   const grp = GR.showing(), theirs = grp && GX.others.has(k) ? GX.others.get(k).filter(n => !bareWith(n, k)) : [];
   const hereW = k[0] === 't' ? '町' : k[0] === 'p' ? '県' : '市', writeW = W < 720 ? '下の欄に、ひとこと。' : '下の「ここに、ひとこと」から。';
   if (!own.length && theirs.length) {   // nothing of yours yet: the group's memos come first
-    $('#sCount').textContent = `みんなのメモ ${theirs.length}`; photosBtn($('#sCount'), theirs);
+    $('#sCount').textContent = `${gLabel(GR.cur())}のメモ ${theirs.length}`; photosBtn($('#sCount'), theirs);
     theirs.forEach(n => box.appendChild(entryNode(n, { other: true })));
     const e = el2('div', 'empty mine'); e.innerHTML = `あなたのメモは、まだありません。<br>行ったことがあれば「わたしも行った」、書くなら${writeW}`; box.appendChild(e);
   } else if (!own.length) box.innerHTML = `<div class="empty">まだ、この${hereW}の話はありません。<br>${writeW}</div>`;
-  own.forEach(n => box.appendChild(swipeRow(entryNode(n), n)));
+  own.forEach(n => box.appendChild(kesuOn(entryNode(n), n)));
   if (own.length && theirs.length) {
     const os = theirs;
-    const r = document.createElement('div'); r.className = 'rule'; r.textContent = `みんなのメモ ${os.length}`; photosBtn(r, os); box.appendChild(r);
+    const r = document.createElement('div'); r.className = 'rule'; r.textContent = `${gLabel(GR.cur())}のメモ ${os.length}`; photosBtn(r, os); box.appendChild(r);
     os.forEach(n => box.appendChild(entryNode(n, { other: true })));
   }
   // memos written somewhere inside this prefecture / city
@@ -556,11 +566,12 @@ function renderEntries() {
         b.querySelector('.p').textContent = placeName(n.k);
         b.querySelector('.t').textContent = n.t || n.x || withText(n);
         const mk = phMark(n); if (mk) b.appendChild(mk);
-        b.onclick = () => jumpTo(n.k);
+        b.onclick = () => jumpTo(n.k, n.id, n.by);
         box.appendChild(b);
       });
     }
   }
+  if (pendingNote) lightNote();
 }
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -611,7 +622,7 @@ function shareChips(host, label, sel, onPick) {   // 共有：自分だけ / gro
   gs.forEach(G => {
     const on = sel(G), c = mkBtn(G.g.name, 'shc g' + (on ? ' on' : ''), () => onPick(G)), col = G.color(me);
     c.style.setProperty('--gc', col); if (on && isLight(col)) c.classList.add('lt'); c.setAttribute('aria-pressed', on ? 'true' : 'false');
-    c.title = on ? `「${G.g.name}」のみんなにも見えます` : `押すと「${G.g.name}」にも見えます`;
+    c.title = on ? `${gLabel(G)}にも見えます` : `押すと${gLabel(G)}にも見えます`;
     host.appendChild(c);
   });
 }
@@ -627,7 +638,7 @@ function paintSave() {   // when what you write will also reach a group, the but
   let ft = []; try { ft = fTags.get(); } catch (e) {}
   const tags = [...ft, ...hashtags(txt)], on = shareGids();
   const to = GR.live().filter(G => on.includes(G.gid) || tags.some(t => G.gtags().includes(t)));
-  $('#fSave').textContent = to.length ? 'のこす（みんなにも）' : 'のこす';
+  $('#fSave').textContent = to.length ? `のこす（${to.map(gLabel).join('・')}にも）` : 'のこす';
   f.classList.toggle('sharing', !!to.length);
   if (to.length) f.style.setProperty('--gc', to[0].color(GR.me())); else f.style.removeProperty('--gc');
 }
@@ -656,7 +667,7 @@ $('#sForm').onsubmit = ev => {
   $('#fText').value = ''; $('#fDetail').value = ''; $('#fLinks').value = ''; $('#fWhereBox').classList.remove('open'); $('#fPhotoBox').classList.remove('open'); fTags.set([]); formThumbs = []; paintFormThumbs(); paintLinks(); paintSave();
   setFormLoc(null); setFormShop(null); fShop.clear(); shopDone();
   $('#fTime').value = ''; if (!pc) { $('#fDate').value = today(); $('#fWhenRow').classList.remove('open'); } paintWhen();
-  toast((d !== today() ? `${d.slice(5).replace('-', '/')}の分として、` : '') + (k === S.sel.key ? 'のこしました' : `${placeName(k)} にのこしました`) + (shareTo.length ? `（${shareTo.map(G => G.g.name).join('・')} のみんなにも）` : ''));
+  toast((d !== today() ? `${d.slice(5).replace('-', '/')}の分として、` : '') + (k === S.sel.key ? 'のこしました' : `${placeName(k)} にのこしました`) + (shareTo.length ? `（${shareTo.map(gLabel).join('・')}にも）` : ''));
   burst(k, pt);
   $('#sForm').classList.add('canfold', 'collapsed'); paintWbar();   // just saved one here: back to reading
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
