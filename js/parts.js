@@ -87,7 +87,8 @@ const photoCount = n => shotCount(n) + noteLinks(n).filter(photoPost).length;
 function phMark(n) { const c = photoCount(n); if (!c) return null; const s = document.createElement('span'); s.className = 'phn'; s.textContent = `写真 ${c}`; return s; }   // a list row says there are photos; the row itself still opens the town
 const capOf = n => [n.d ? n.d.slice(5).replace('-', '.') + (n.at ? ' ' + n.at : '') : '', n.k ? placeName(n.k) : '', n.t].filter(Boolean).join(' · ');
 // what the viewer shows for one memo: its own small photos first, then posts that open inside
-const noteItems = n => (n.im || []).map(img => ({ img, cap: capOf(n), nid: n.id, by: n.by }))
+const notePics = n => n.by && n.by !== GR.me() ? (Array.isArray(n.pi) ? n.pi.map(p => gkey(n.by, p)) : []) : (n.im || []);   // someone else's: the photos they shared (v2.19.0)
+const noteItems = n => notePics(n).map(img => ({ img, cap: capOf(n), nid: n.id, by: n.by }))
   .concat(noteLinks(n).filter(photoPost).map(u => ({ u, cap: capOf(n), nid: n.id, by: n.by })));
 // a memo of mine (not someone else's in the group) that still has room for photos
 const keepNote = it => { const n = it && it.nid && Store.notes.get(it.nid); return n && (!it.by || it.by === GR.me()) && (n.im || []).length < 8 ? n : null; };
@@ -109,10 +110,10 @@ const IG = {
     this.clear();
     $('#igActs').hidden = !!it.img; $('#igKeep').hidden = !!it.img || !keepNote(it);
     if (it.img) {   // a photo kept in the app
-      box.classList.add('pic'); out.hidden = true; hint.hidden = true;
+      box.classList.add('pic'); out.hidden = true; hint.hidden = true; if (it.img.startsWith('g_')) L.textContent = '読みこんでいます…';
       const im = new Image(); im.className = 'igImg'; im.alt = it.cap || '写真';
       box.appendChild(im); this.f = im;
-      Thumbs.src(it.img).then(d => { if (this.f !== im) return; if (d) im.src = d; else L.textContent = 'この写真は、入れた端末の中にあります\n（写真は、端末どうしでコピーしません）'; });
+      Thumbs.src(it.img).then(d => { if (this.f !== im) return; if (d) { im.src = d; L.textContent = ''; } else L.textContent = it.img.startsWith('g_') ? 'この写真は、いま読みこめませんでした' : 'この写真は、入れた端末の中にあります\n（写真は、端末どうしでコピーしません）'; });
       return;
     }
     const p = photoPost(it.u);
