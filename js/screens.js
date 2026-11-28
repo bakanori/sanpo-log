@@ -148,11 +148,29 @@ async function goHere(withMemo) {
       if (location.hash.slice(1) === r.mc) flyTo(T, 800);
       else { pendingFly = T; go(r.mc); }
     }
-  } catch (e) { geoErr(e, () => goHere(withMemo)); }
+  } catch (e) { composeNext = null; geoErr(e, () => { if (withMemo) composeNext = { from: 'map', t: Date.now() }; goHere(withMemo); }); }
   finally { locBusy = false; $('#fab').style.opacity = ''; }
 }
 let pendingFly = null;
-$('#fab').onclick = () => goHere(true);
+/* ＋ (v2.18.0): the one way to add. What it adds to comes from where you are:
+   a day's page → that day; a place's page → there; the map or ノート → today, where you are (a computer: the area on the map) */
+function plus() {
+  if (document.body.classList.contains('composing')) { $('#fText').focus(); return; }
+  if ($('#wsheet').classList.contains('open') && curWalk) return composeForDay(curWalk);
+  if ($('#sheet').classList.contains('open') && S.sel) return composeOn('place', null, true);
+  if ($('#drawer').classList.contains('open')) Pane.leave();   // ノート steps aside; ‹ brings it back
+  composeNext = { from: 'map', t: Date.now() };
+  if (W < 720 || S.level === 'japan') return goHere(true);
+  currentAreaSel();
+}
+function composeForDay(d) {   // the day's last town (or the last one its route passed)
+  const ns = (IX.byDate.get(d) || []).slice().sort(byTime), w = Store.walks.get(d) || {};
+  const k = (ns.length && ns[ns.length - 1].k) || (w.tw && w.tw[w.tw.length - 1]) || (S.level === 'pref' ? 'p' + S.pc : S.level === 'muni' ? 'm' + S.mc : null);
+  if (!k) { toast('地図で町をえらんでから、＋ を押してください'); return; }
+  composeNext = { from: 'day', d, t: Date.now() };
+  jumpTo(k);
+}
+$('#fab').onclick = plus;
 $('#bLoc').onclick = () => goHere(false);
 
 /* ---------- drawer: LIST · WALKS · TAGS ---------- */
@@ -235,10 +253,6 @@ function renderDrawer() {
   } else if (dTab === 'walks') {
     const days = walkDays();
     if (!q) {
-      const ar = document.createElement('div'); ar.className = 'addrow';
-      ar.appendChild(mkBtn('＋ 日をえらんで足す', 'addq pickday', () => pickDay(), '写真・寄ったところ・写真のリンクを、えらんだ日に足す（その日のページが開きます）'));
-      ar.appendChild(mkBtn('＋ 道のりを足す', 'addq', pickGPX, 'ほかのアプリで記録した道のり（GPXファイル）を読みこむ'));
-      frag.appendChild(ar);
       frag.appendChild(yearCal(days));
     }
     const nraw = days.filter(d => walkStat(d).raw).length;
@@ -483,12 +497,6 @@ function renderWalk() {
     const to = GR.live().filter(sel);
     if (to.length) sum.appendChild(el2('p', 'shnote', `${to.map(gLabel).join('・')}にも見えます：名前・この日のこと・この日のメモ・通った町（道の線は出ません）`));
   }
-  const add = el2('div', 'addday');   // この日に足す: what used to sit on top of ノート, now where the day is already chosen
-  add.appendChild(el2('span', 'lab', 'この日に足す'));
-  add.append(mkBtn('＋ 写真をまとめて', 'pgo', () => pickBulk(() => openWalk(d)), 'この日の写真をまとめて選ぶと、撮った時刻で近いメモに振り分けます'),
-    mkBtn('＋ 寄ったところ', 'pgo', () => shopAddDlg(d), 'お店・公園・駅など、寄ったところを、この日のメモに（Googleマップで探して、コピーして、付ける）'),
-    mkBtn('＋ 写真のリンク', 'pgo', async () => { try { const ls = parseLinks(await navigator.clipboard.readText()); if (ls.length) return attachLink(ls[0]); } catch (e) {} attachAsk(); }, 'コピーした Instagram・X のリンクを、投稿の時刻に近いメモに付けます'));
-  body.appendChild(add);
   const r = document.createElement('div'); r.className = 'rule'; r.textContent = `メモ ${st.ns.length}`; photosBtn(r, st.ns); body.appendChild(r);
   if (!st.ns.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'この日のメモはありません。'; body.appendChild(e); }
   st.ns.forEach(n => body.appendChild(kesuOn(entryNode(n, { place: true, timeOnly: true }), n)));
@@ -730,7 +738,7 @@ const Rec = {
       return routeDlg('さんぽの道のりを、のこします', [
         '電池をほとんど使わないように、このアプリを開いている間だけ記録します。',
         '画面を消したり、ほかのアプリを開いたりしていた間は、まっすぐの線でつなぎます。',
-        el2('p', 'note', '道をきっちりのこしたい日は、記録アプリの道のり（GPXファイル）を、ノート → 散歩 の「＋ 道のりを足す」から読みこめます。')
+        el2('p', 'note', '道をきっちりのこしたい日は、記録アプリの道のり（GPXファイル）を、＋ の「道のり」から読みこめます。')
       ], [['はじめる', 'btn', () => { try { localStorage.setItem('sanpo-rec-seen', '1'); } catch (e) {} closeRoute(); this.start(); }], ['やめておく', 'btn ghost', closeRoute]]);
     }
     const big = el2('div', 'big2', fmtKm(this.km())); big.appendChild(el2('small', '', fmtDur(Math.round(this.mins()))));
