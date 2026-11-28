@@ -34,14 +34,6 @@ async def page(b, phone, base):
     m.on('pageerror', lambda e: errs.append(said(e)))
     return ctx, m, errs
 
-async def swipe_left(m, cdp, sel, dx=-120):   # a finger sliding a row to the left
-    x, y = await m.evaluate(f"() => {{ const e = document.querySelector({sel!r}); e.scrollIntoView({{ block: 'center' }}); const b = e.getBoundingClientRect(); return [b.right - 40, b.top + Math.min(b.height / 2, 40)]; }}")
-    await m.wait_for_timeout(250)
-    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
-    for i in range(1, 9):
-        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x + dx * i / 8, 'y': y}]}); await m.wait_for_timeout(20)
-    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await m.wait_for_timeout(400)
-
 async def app(b, phone, base):
     tag = 'phone' if phone else 'pc'
     ctx, m, errs = await page(b, phone, base)
@@ -69,20 +61,12 @@ async def app(b, phone, base):
     gone = await m.evaluate("() => ![...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）') && $('#toast').textContent.includes('もどす')")
     await m.click('#toast .tact'); await m.wait_for_timeout(600)
     check(f'{tag}: けす is at once, and もどす brings it back', gone and await m.evaluate("() => [...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）')"))
-    # けす from the list itself (v2.13.0): phone — slide the memo to the left; PC — point at it
-    sel = '#sEntries .swd > .entry'
-    if phone:
-        await swipe_left(m, await ctx.new_cdp_session(m), sel)
-        opened = await m.evaluate("() => { const b = document.querySelector('#sEntries .swd'); return b.classList.contains('open') && b.firstChild.getBoundingClientRect().right <= b.querySelector('.swdel').getBoundingClientRect().left + 1; }")
-        await m.evaluate("() => document.querySelector('#sEntries .swd.open .swdel').click()")
-    else:
-        await m.hover(sel); await m.wait_for_timeout(300)
-        opened = await m.evaluate("() => getComputedStyle(document.querySelector('#sEntries .swd .acts .kesu')).opacity === '1'")
-        await m.click('#sEntries .swd .acts .kesu')
-    await m.wait_for_timeout(700)
+    # けす beside なおす (v2.17.0): always there, on a phone too; no sliding anywhere; もどす
+    r = await m.evaluate("() => { const e = document.querySelector('#sEntries .entry.own'), k = e && e.querySelector('.acts .kesu'); return [!!k && getComputedStyle(k).display !== 'none' && getComputedStyle(k).opacity === '1' && k.getBoundingClientRect().width > 0, e ? [...e.querySelectorAll('.acts button')].map(b => b.textContent) : [], document.querySelectorAll('.swd, .swdel').length]; }")
+    await m.click('#sEntries .entry.own .acts .kesu'); await m.wait_for_timeout(700)
     gone = await m.evaluate("() => ![...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）') && $('#toast').textContent.includes('もどす')")
     await m.click('#toast .tact'); await m.wait_for_timeout(600)
-    check(f'{tag}: けす right from the list ({"slide to the left" if phone else "point at it"}), もどす', opened and gone and await m.evaluate("() => [...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）')"), [opened, gone])
+    check(f'{tag}: けす beside なおす, always there (no sliding); もどす', r[0] and r[1][-2:] == ['なおす', 'けす'] and r[2] == 0 and gone and await m.evaluate("() => [...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）')"), [r, gone])
     # an Instagram link pasted into the memo becomes a photo mark
     await m.evaluate("() => { if ($('#sForm').classList.contains('collapsed')) $('#fOpen').click(); const e = new Event('paste', { bubbles: true, cancelable: true }); e.clipboardData = { getData: () => 'https://www.instagram.com/p/TEST12345/' }; $('#fText').dispatchEvent(e); }"); await m.wait_for_timeout(400)
     check(f'{tag}: a pasted Instagram link becomes a photo', await m.evaluate("() => parseLinks($('#fLinks').value).length === 1 && $('#fPick').textContent.includes('1')"))
@@ -217,10 +201,23 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     await m.evaluate("""() => { const M = window.__FBMOCK, id = 'ph' + Date.now();
       M.__write(`groups/${GR.gid}/notes/u2_${id}`, { id, k: D.towns['14204'][23].k, d: '2026-11-24', t: 'はなこの写真', ph: 2, tags: ['散歩部'], u: Date.now(), by: 'u2' }); }""")
     await m.wait_for_timeout(1200); await m.evaluate("() => renderDrawer()"); await m.wait_for_timeout(300)
-    r = await m.evaluate("() => [...document.querySelectorAll('#dBody .log:not(.dayrow)')].map(b => [b.querySelector('.t').textContent, (b.querySelector('.phn') || {}).textContent || ''])")
+    r = await m.evaluate("() => [...document.querySelectorAll('#dBody .gln')].map(b => [b.querySelector('.gt').textContent, (b.querySelector('.phn') || {}).textContent || ''])")
     check('group: a memo with photos says 写真 2 in あなたと (and only that one)', ['はなこの写真', '写真 2'] in r and ['はなこのメモ', ''] in r, r)
-    ok = await m.evaluate("() => townNodes[30].style.fill === hexRgb(GR.color('u2')) && [...document.querySelectorAll('#dBody .log.dayrow')].some(b => b.textContent.includes('ニトリ、サイゼリア'))")
-    await m.evaluate("() => document.querySelector('#dBody .log.dayrow').click()"); await m.wait_for_timeout(1200)
+    # あなたと by day (v2.17.0): newest day first; a いっしょ with nothing of its own is a dot on the town, not a line; no 「あなたと、いっしょに」
+    hid = await m.evaluate("() => [...GR.docs.notes.values()].find(x => x.t === 'はなこのメモ').id")
+    tid = await m.evaluate(f"() => {{ const id = 'tg' + Date.now().toString(36); Store.putNote({{ id, k: D.towns['14204'][22].k, d: '2026-11-10', w: {{ u: 'u2', i: '{hid}', y: 1 }}, tags: ['散歩部'] }}); return id; }}")
+    await m.wait_for_timeout(1500); await m.evaluate("() => renderDrawer()"); await m.wait_for_timeout(300)
+    r = await m.evaluate("""() => { const days = [...document.querySelectorAll('#dBody .gday')].map(h => h.dataset.d);
+      const blk = [...document.querySelectorAll('#dBody .gblk')].find(b => b.textContent.includes('はなこのメモ'));
+      return [days, blk && blk.querySelectorAll('.gpl .gdots i').length, blk && blk.querySelector('.gpl').textContent.includes('いっしょ'), blk && [...blk.querySelectorAll('.gln .gt')].map(x => x.textContent), $('#dBody').innerText.includes('あなたと、いっしょに')]; }""")
+    check('group: あなたと by day, newest first; いっしょ is two dots on the town, not a line', r[0] == sorted(r[0], reverse=True) and '2026-11-10' in r[0] and len(set(r[0])) == len(r[0]) and r[1] == 2 and r[2] and r[3] == ['はなこのメモ'] and not r[4], r)
+    # a line opens its memo: the town, and that memo lit for a moment
+    await m.evaluate("() => [...document.querySelectorAll('#dBody .gln')].find(b => b.textContent.includes('はなこのメモ')).click()"); await m.wait_for_timeout(700)
+    r = await m.evaluate(f"() => [S.sel && S.sel.key === D.towns['14204'][22].k, [...document.querySelectorAll('#sEntries .entry.lit')].map(e => e.dataset.id)]")
+    check('group: a line in あなたと opens its town, with that memo lit', r[0] and r[1] == [hid], r)
+    await m.evaluate(f"() => {{ Store.delNote('{tid}'); closePanel('sheet'); openDrawer('group'); }}"); await m.wait_for_timeout(700)
+    ok = await m.evaluate("() => townNodes[30].style.fill === hexRgb(GR.color('u2')) && [...document.querySelectorAll('#dBody .gwalk')].some(b => b.textContent.includes('ニトリ、サイゼリア'))")
+    await m.evaluate("() => [...document.querySelectorAll('#dBody .gwalk')].find(b => b.textContent.includes('ニトリ、サイゼリア')).click()"); await m.wait_for_timeout(1200)
     check('group: a shared day shows its towns, and opens to read (no line)', ok and await m.evaluate("() => $('#wTitle').textContent === 'ニトリ、サイゼリア' && !$('#track').getAttribute('d') && $('#wBody').innerText.includes('通った町 2')"))
     # a second group: the switch, and 共有 when writing goes only where chosen
     await m.evaluate("() => closePanel('wsheet')"); await m.wait_for_timeout(300)
@@ -232,15 +229,16 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     r = await m.evaluate("""() => { const n = [...Store.notes.values()].find(x => x.t === '家族だけ'), M = window.__FBMOCK.__store, [a, b] = GR.gids();
       return [M.has('groups/' + a + '/notes/u1_' + n.id), M.has('groups/' + b + '/notes/u1_' + n.id)]; }""")
     check('group: 共有 sends a memo only to the group chosen', r == [False, True], r)
-    # けす from あなたと: only my own memo slides; it goes from the group too (and says so)
+    # けす (v2.17.0): a line of あなたと opens my memo (lit); けす is beside なおす on my own memos only; it goes from the group too (and says so)
     await m.evaluate("() => { GR.view = GR.gids()[1]; GR.saveView(); groupIndex(); paintGroup(); changed(); closePanel('sheet'); openDrawer('group'); }"); await m.wait_for_timeout(800)
-    rows = await m.evaluate("() => [...document.querySelectorAll('#dBody .log')].map(b => [b.querySelector('.t').textContent, b.parentNode.classList.contains('swd')])")
-    await swipe_left(m, await ctx.new_cdp_session(m), '#dBody .swd > .log')
-    await m.evaluate("() => document.querySelector('#dBody .swd.open .swdel').click()"); await m.wait_for_timeout(2500)
+    rows = await m.evaluate("() => [[...document.querySelectorAll('#dBody .gln .gt')].map(b => b.textContent), document.querySelectorAll('#dBody .swd, #dBody .kesu').length]")
+    await m.evaluate("() => [...document.querySelectorAll('#dBody .gln')].find(b => b.textContent.includes('家族だけ')).click()"); await m.wait_for_timeout(700)
+    lit = await m.evaluate("() => { const e = document.querySelector('#sEntries .entry.lit'); return !!e && e.textContent.includes('家族だけ'); }")
+    await m.evaluate("() => document.querySelector('#sEntries .entry.lit .acts .kesu').click()"); await m.wait_for_timeout(2500)
     r = await m.evaluate("() => { const M = window.__FBMOCK.__store, b = GR.gids()[1]; return [$('#toast').textContent, [...Store.notes.values()].some(x => x.t === '家族だけ'), [...M.keys()].some(k => k.startsWith('groups/' + b + '/notes/u1_'))]; }")
-    await m.evaluate("() => { GR.view = GR.gids()[0]; GR.saveView(); groupIndex(); paintGroup(); changed(); renderDrawer(); }"); await m.wait_for_timeout(800)
-    theirs = await m.evaluate("() => [...document.querySelectorAll('#dBody .log')].filter(b => b.textContent.includes('はなこのメモ')).map(b => b.parentNode.classList.contains('swd'))")
-    check('group: けす from あなたと — only on my own memos, and gone from the group too', rows == [['家族だけ', True]] and '家族からも' in r[0] and not r[1] and not r[2] and theirs and not any(theirs), [rows, r, theirs])
+    await m.evaluate("() => { GR.view = GR.gids()[0]; GR.saveView(); groupIndex(); paintGroup(); changed(); Pane.leave(); selectTown(22, false); }"); await m.wait_for_timeout(1200)
+    theirs = await m.evaluate("() => [document.querySelectorAll('#sEntries .entry.other').length, document.querySelectorAll('#sEntries .entry.other .kesu').length]")
+    check('group: けす from a line of あなたと → my memo, lit → けす; only on my own memos; gone from the group too', rows == [['家族だけ'], 0] and lit and '家族からも' in r[0] and not r[1] and not r[2] and theirs[0] > 0 and theirs[1] == 0, [rows, lit, r, theirs])
     check('group: no errors on the page', not errs, errs)
     await ctx.close()
 
