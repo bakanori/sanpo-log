@@ -45,10 +45,12 @@ async def app(b, phone, base):
     check(f'{tag}: a city opens down to its towns', n > 100, n)
     # write a memo in a town
     await m.evaluate("() => jumpTo(D.towns['14204'].find(t => t.n === '小町二丁目').k)"); await m.wait_for_timeout(1500)
-    await m.evaluate("() => { if ($('#sForm').classList.contains('collapsed')) $('#fOpen').click(); }"); await m.wait_for_timeout(300)
+    await m.click('#fab'); await m.wait_for_timeout(500)
+    w = await m.evaluate("() => [$('#sheet').classList.contains('writing'), $('#cWhen').textContent, $('#cWhere').textContent, [...document.querySelectorAll('#fTools .tl')].filter(b => b.offsetParent).map(b => b.textContent.replace(/ ▾/, '')), getComputedStyle($('#fab')).display]")
+    check(f'{tag}: ＋ on a town\'s page: いつ・どこ on top, 写真・寄ったところ・写真のリンク・道のり', w == [True, '今日', '小町二丁目', ['写真', '寄ったところ', '写真のリンク', '道のり'], 'none'], w)
     await m.fill('#fText', 'テストの散歩 #テスト'); await m.click('#fSave'); await m.wait_for_timeout(900)
-    r = await m.evaluate("() => { const x = [...Store.notes.values()].find(n => n.t.startsWith('テストの散歩')); return x && [placeName(x.k), x.tags, document.querySelectorAll('#sEntries .entry').length]; }")
-    check(f'{tag}: a memo is kept in its town, with its tag', bool(r) and r[0] == '小町二丁目' and 'テスト' in r[1] and r[2] >= 1, r)
+    r = await m.evaluate("() => { const x = [...Store.notes.values()].find(n => n.t.startsWith('テストの散歩')); return x && [placeName(x.k), x.tags, document.querySelectorAll('#sEntries .entry').length, $('#sheet').classList.contains('writing'), $('#sheet').classList.contains('open')]; }")
+    check(f'{tag}: a memo is kept in its town, with its tag; back on the page', bool(r) and r[0] == '小町二丁目' and 'テスト' in r[1] and r[2] >= 1 and not r[3] and r[4], r)
     # なおす
     await m.evaluate("() => document.querySelector('#sEntries .entry .ed').click()"); await m.wait_for_timeout(300)
     r = await m.evaluate("() => [...document.querySelectorAll('.edit .ftools .tl')].map(b => b.textContent.split('：')[0].replace(/ \\d+/, ''))")
@@ -68,7 +70,7 @@ async def app(b, phone, base):
     await m.click('#toast .tact'); await m.wait_for_timeout(600)
     check(f'{tag}: けす beside なおす, always there (no sliding); もどす', r[0] and r[1][-2:] == ['なおす', 'けす'] and r[2] == 0 and gone and await m.evaluate("() => [...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）')"), [r, gone])
     # an Instagram link pasted into the memo becomes a photo mark
-    await m.evaluate("() => { if ($('#sForm').classList.contains('collapsed')) $('#fOpen').click(); const e = new Event('paste', { bubbles: true, cancelable: true }); e.clipboardData = { getData: () => 'https://www.instagram.com/p/TEST12345/' }; $('#fText').dispatchEvent(e); }"); await m.wait_for_timeout(400)
+    await m.evaluate("() => { plus(); const e = new Event('paste', { bubbles: true, cancelable: true }); e.clipboardData = { getData: () => 'https://www.instagram.com/p/TEST12345/' }; $('#fText').dispatchEvent(e); }"); await m.wait_for_timeout(400)
     check(f'{tag}: a pasted Instagram link becomes a photo', await m.evaluate("() => parseLinks($('#fLinks').value).length === 1 && $('#fPick').textContent.includes('1')"))
     # a shop: the address finds the town
     r = await m.evaluate("async () => { const p = parseShop('喫茶テスト\\n日本、〒248-0006 神奈川県鎌倉市小町２丁目１０−１１\\nhttps://maps.app.goo.gl/test'); const k = await addrKey(p.a); return [p.n, p.u, k && placeName(k.key)]; }")
@@ -88,8 +90,8 @@ async def app(b, phone, base):
     await m.click('#drawer [data-close=drawer]'); await m.wait_for_timeout(500)
     check(f'{tag}: ノート closes with ×', await m.evaluate("() => !$('#drawer').classList.contains('open') && $('#bLog').textContent === 'ノート'"))
     if phone:
-        r = await m.evaluate("""() => ['#bLog', '#fab', '#recBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)]; })""")
-        check('phone: one row at the bottom — ノート · ＋ ここでメモ · さんぽ', r[0][1] < r[1][0] and r[1][1] < r[2][0] and r[2][1] <= 393 and abs(r[0][2] - r[1][2]) <= 1 and abs(r[1][2] - r[2][2]) <= 1, r)
+        r = await m.evaluate("""() => ['#bLog', '#fab', '#recBtn'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round((r.top + r.bottom) / 2), Math.round(r.width), Math.round(r.height)]; })""")
+        check('phone: one row at the bottom — ノート · ＋ · さんぽ (＋ round, in the middle)', r[0][1] < r[1][0] and r[1][1] < r[2][0] and r[2][1] <= 393 and abs(r[0][2] - r[1][2]) <= 1 and abs(r[1][2] - r[2][2]) <= 1 and r[1][3] == r[1][4] >= 56, r)
     # backup: words in 設定, the card when photos wait
     await m.evaluate("() => $('#bData').onclick()"); await m.wait_for_timeout(600)
     w = await m.evaluate("() => [$('#mBackup h4').textContent, $('#mDown').textContent]")
@@ -103,7 +105,7 @@ async def app(b, phone, base):
     # おかえり is the day's own page (no separate window), and says バックアップ when photos wait
     await m.evaluate("() => okaeri()"); await m.wait_for_timeout(900)
     t = await m.evaluate("() => ($('#wBody .welcome') || {}).innerText || ''")
-    check(f'{tag}: おかえり opens the day page, and says バックアップ', await m.evaluate("() => $('#wsheet').classList.contains('open') && !$('#routeDlg').classList.contains('open') && !!$('#wBody .addday')") and 'おかえりなさい' in t and 'バックアップする' in t and 'ファイル' not in t, t[-120:])
+    check(f'{tag}: おかえり opens the day page, and says バックアップ', await m.evaluate("() => $('#wsheet').classList.contains('open') && !$('#routeDlg').classList.contains('open') && !$('#wBody .addday')") and 'おかえりなさい' in t and 'バックアップする' in t and 'ファイル' not in t, t[-120:])
     await m.evaluate("() => closePanel('wsheet')"); await m.wait_for_timeout(300)
     # the record format
     r = await m.evaluate("() => { const v = Store.dump().v; const n = Store.absorb({ app: 'sanpo-log', v: 2, notes: { old2: { id: 'old2', k: 'p13', d: '2024-05-05', t: '第2版', u: 1 } } }); return [v, n, !!Store.notes.get('old2')]; }")
@@ -113,16 +115,19 @@ async def app(b, phone, base):
         await m.evaluate("() => jumpTo(D.towns['14204'][3].k)"); await m.wait_for_timeout(1500)
         h = await m.evaluate("() => Math.round($('#sheet').getBoundingClientRect().top / innerHeight * 100)")
         check('phone: the sheet opens to 8/10', 15 <= h <= 25, h)
-    # 寄ったところ (v2.15.0): from a day's page one question; a copied map link becomes that day's memo, back on the day's page
+    # ＋ on a day's page (v2.18.0): いつ is that day; 寄ったところ → the copied place; のこす → back on the day's page with it
     await m.evaluate("""() => { window.open = u => { (window.__opened = window.__opened || []).push(u); return null; };
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => '喫茶ひなた\\n日本、〒248-0006 神奈川県鎌倉市小町２丁目１０−１１\\nhttps://maps.app.goo.gl/AbCdEf123?g_st=ic', writeText: async () => {} } });
       ['sheet', 'drawer'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true)); openWalk(today()); }""")
     await m.wait_for_timeout(700)
-    await m.evaluate("() => [...document.querySelectorAll('#wBody .addday button')].find(b => b.textContent === '＋ 寄ったところ').click()"); await m.wait_for_timeout(500)
-    r = await m.evaluate("() => [$('#rtTitle').textContent, !document.querySelector('#routeDlg .okday'), document.querySelector('#routeDlg .shopf .lab').textContent, document.querySelector('#routeDlg .shpaste').textContent]")
-    await m.evaluate("() => document.querySelector('#routeDlg .shpaste').click()"); await m.wait_for_timeout(1800)
-    r2 = await m.evaluate("() => [$('#routeDlg').classList.contains('open'), $('#wsheet').classList.contains('open'), [...Store.notes.values()].some(n => n.t === '喫茶ひなた' && n.d === today() && placeName(n.k) === '小町二丁目' && n.s), $('#toast').textContent.includes('もう1つ'), !!document.querySelector('#wBody .shop')]")
-    check(f'{tag}: 寄ったところ: one question from the day page; the copied place becomes the day\'s memo, back on the page', r == ['寄ったところを、足す', True, '寄ったところ', 'コピーした場所を、付ける'] and r2 == [False, True, True, True, True], [r, r2])
+    r0 = await m.evaluate("() => [!document.querySelector('#wBody .addday'), $('#wsheet').classList.contains('open')]")
+    await m.click('#fab'); await m.wait_for_timeout(2200)
+    r = await m.evaluate("() => [$('#sheet').classList.contains('writing'), $('#cWhen').textContent, [...document.querySelectorAll('#fTools .tl')].filter(b => b.offsetParent).map(b => b.textContent.replace(/ ▾/, ''))]")
+    await m.click('#fShopT'); await m.wait_for_timeout(300)
+    await m.evaluate("() => document.querySelector('#fWhereBox .shpaste').click()"); await m.wait_for_timeout(1800)
+    await m.click('#fSave'); await m.wait_for_timeout(1500)
+    r2 = await m.evaluate("() => [$('#sheet').classList.contains('writing'), $('#wsheet').classList.contains('open'), [...Store.notes.values()].some(n => n.t === '喫茶ひなた' && n.d === today() && placeName(n.k) === '小町二丁目' && n.s), !!document.querySelector('#wBody .shop')]")
+    check(f'{tag}: ＋ on a day\'s page: いつ is the day, 写真をまとめて; 寄ったところ → のこす → back on the day with it', r0 == [True, True] and r[0] and r[1] == '今日' and r[2] == ['写真をまとめて', '寄ったところ', '写真のリンク', '道のり'] and r2 == [False, True, True, True], [r0, r, r2])
     await m.evaluate("() => closePanel('wsheet', true)"); await m.wait_for_timeout(300)
     # ⌂ (v2.14.0): back to the Japan map from the map's own buttons; the top row only shows, 設定 is its one framed button
     await m.evaluate("() => ['ig', 'modal', 'sheet', 'wsheet', 'drawer'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true))")
@@ -224,7 +229,7 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     await m.evaluate("async () => { await GR.create('家族'); }"); await m.wait_for_timeout(1500)
     check('group: two groups at once, each in the switch', await m.evaluate("() => [...document.querySelectorAll('#grp .gseg button')].map(b => b.textContent).join('/') === '自分/散歩部/家族'"))
     await m.evaluate("() => { localStorage.removeItem('sanpo-share'); selectTown(5, false); }"); await m.wait_for_timeout(900)
-    await m.evaluate("() => { if ($('#sForm').classList.contains('collapsed')) $('#fOpen').click(); [...document.querySelectorAll('#fShare .shc')].find(b => b.textContent === '家族').click(); }"); await m.wait_for_timeout(200)
+    await m.evaluate("() => { plus(); [...document.querySelectorAll('#fShare .shc')].find(b => b.textContent === '家族').click(); }"); await m.wait_for_timeout(200)
     await m.fill('#fText', '家族だけ'); await m.click('#fSave'); await m.wait_for_timeout(2500)
     r = await m.evaluate("""() => { const n = [...Store.notes.values()].find(x => x.t === '家族だけ'), M = window.__FBMOCK.__store, [a, b] = GR.gids();
       return [M.has('groups/' + a + '/notes/u1_' + n.id), M.has('groups/' + b + '/notes/u1_' + n.id)]; }""")
