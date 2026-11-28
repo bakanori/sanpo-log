@@ -476,7 +476,7 @@ function updateHeader() {
   n.innerHTML = '';
   Array.from(name).forEach((ch, i) => { const s = document.createElement('span'); s.className = 'ch'; s.style.animationDelay = (i * 35) + 'ms'; s.textContent = ch; n.appendChild(s); });
   $('#kind').textContent = kind;
-  $('#memoHere').hidden = S.level === 'japan';
+  $('#memoHere').hidden = S.level === 'japan' || !$('#memoHere').textContent;
   $('#bUp').style.display = S.level === 'japan' ? 'none' : '';
   document.title = (S.level === 'japan' ? '' : name + ' — ') + 'SANPO LOG';
   refreshMemoBtn(); intro();
@@ -488,7 +488,7 @@ function intro() {
   document.body.classList.toggle('first', first);
   const p = $('#intro'), show = S.level === 'japan' && empty;
   p.hidden = !show;
-  if (show) p.innerHTML = '<b>歩いた町が、ぬられていく。</b><br>' + (first ? 'まずは、いまいる町から。' : W < 720 ? '下の「＋ ここでメモ」で、いまいる町にひとこと。' : '地図を押して町までおりると、ひとこと残せます。');
+  if (show) p.innerHTML = '<b>歩いた町が、ぬられていく。</b><br>' + (first ? 'まずは、いまいる町から。' : W < 720 ? '下の ＋ で、いまいる町にひとこと。' : '地図を押して町までおりると、ひとこと残せます。');
 }
 function started() { try { localStorage.setItem('sanpo-started', '1'); } catch (e) {} intro(); }
 async function firstTown() {
@@ -511,7 +511,8 @@ function refreshMemoBtn() {
   const n = (IX.byPlace.get(k) || []).length;
   const b = $('#memoHere');
   b.classList.toggle('on', isV(k));
-  b.textContent = n ? `メモ ${n}` : isV(k) ? '● 行った' : '＋ メモ';
+  b.textContent = n ? `メモ ${n}` : isV(k) ? '● 行った' : '';
+  b.hidden = !b.textContent;   // ＋ is the one button below (v2.18.0)
 }
 function up() {
   if ($('#routeDlg').classList.contains('open')) return closeRoute();
