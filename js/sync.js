@@ -276,7 +276,14 @@ function makeGroup(gid) {
         GR.refresh();
       }, err => GR.lost(this, err && err.code === 'permission-denied' ? 'グループに参加していません' : null)));
       ['notes', 'places', 'walks'].forEach(c => this.unsubs.push(s.onSnapshot(s.collection(db, 'groups', gid, c), snap => {
-        snap.docChanges().forEach(ch => { if (ch.type === 'removed') this.docs[c].delete(ch.doc.id); else this.docs[c].set(ch.doc.id, ch.doc.data()); });
+        snap.docChanges().forEach(ch => {
+          const old = this.docs[c].get(ch.doc.id);
+          if (ch.type === 'removed') this.docs[c].delete(ch.doc.id); else this.docs[c].set(ch.doc.id, ch.doc.data());
+          if (c === 'notes' && old && old.by !== GR.me() && (old.pi || []).length) {   // photos taken off (or the memo gone): not kept here either
+            const now = ch.type === 'removed' ? [] : ch.doc.data().pi || [];
+            const gone = old.pi.filter(p => !now.includes(p)); if (gone.length) Thumbs.del(gone.map(p => gkey(old.by, p)));
+          }
+        });
         if (!first.has(c)) { first.add(c); if (first.size === 3) { this.ready = true; this.soon(300); } }
         GR.refresh();
       }, () => {})));
@@ -311,22 +318,39 @@ function makeGroup(gid) {
       this.busy = true;
       try {
         const s = FB.sdk, me = GR.me(), gid = this.gid, want = this.want(), ops = [];
+        let budget = 8, more = false;   // a few photos each time: the rest a moment later
+        for (const [id, x] of want.notes) {
+          const n = Store.notes.get(x.id), L = (n && n.im) || [], r = this.docs.notes.get(id) || {};
+          const have = Array.isArray(r.pi) ? r.pi : [], pz = { ...(r.pz || {}) };
+          for (const p of have) if (!L.includes(p)) { try { await s.deleteDoc(s.doc(FB.db, 'groups', gid, 'pics', me + '_' + p)); } catch (e) {} delete pz[p]; }   // taken off the memo
+          const up = have.filter(p => L.includes(p));
+          for (const p of L) {
+            if (up.includes(p) || GPics.miss && GPics.miss.has(p)) continue;
+            if (budget <= 0) { more = true; continue; }
+            const d = await Thumbs.src(p); if (!d) { (GPics.miss = GPics.miss || new Set()).add(p); continue; }   // not on this device
+            const big = await shrinkPhoto(d, 640, 110000), sm = await Thumbs.small(p);
+            await s.setDoc(s.doc(FB.db, 'groups', gid, 'pics', me + '_' + p), { by: me, n: x.id, d: big, s: sm || '', u: Date.now() });
+            up.push(p); pz[p] = big.length + (sm || '').length; budget--;
+          }
+          if (L.length || have.length) { x.pi = L.filter(p => up.includes(p)); x.pz = Object.fromEntries(x.pi.map(p => [p, pz[p] || 0])); }
+        }
         for (const c of ['notes', 'places', 'walks']) {
-          for (const [id, x] of want[c]) { const r = this.docs[c].get(id); if (!r || (+x.u || 0) > (+r.u || 0) || r.imd) ops.push(['set', c, id, JSON.parse(JSON.stringify(x))]); }   // r.imd: photos copied by 2.3.1 or older are taken back out
-          for (const [id, r] of this.docs[c]) if (r.by === me && !want[c].has(id)) ops.push(['del', c, id]);
+          for (const [id, x] of want[c]) { const r = this.docs[c].get(id); if (!r || (+x.u || 0) > (+r.u || 0) || r.imd || JSON.stringify(x.pi || []) !== JSON.stringify(r.pi || [])) ops.push(['set', c, id, JSON.parse(JSON.stringify(x))]); }   // r.imd: photos copied by 2.3.1 or older are taken back out
+          for (const [id, r] of this.docs[c]) if (r.by === me && !want[c].has(id)) { ops.push(['del', c, id]); (r.pi || []).forEach(p => ops.push(['del', 'pics', me + '_' + p])); }   // its photos go with it
         }
         for (let i = 0; i < ops.length; i += 400) {
           const b = s.writeBatch(FB.db);
           for (const [op, c, id, data] of ops.slice(i, i + 400)) { const ref = s.doc(FB.db, 'groups', gid, c, id); op === 'set' ? b.set(ref, data) : b.delete(ref); }
           await b.commit();
         }
-        if (this.unsubs.length) for (const [op, c, id, data] of ops) op === 'set' ? this.docs[c].set(id, data) : this.docs[c].delete(id);
+        if (this.unsubs.length) for (const [op, c, id, data] of ops) if (this.docs[c]) op === 'set' ? this.docs[c].set(id, data) : this.docs[c].delete(id);
+        if (more) this.soon(1500);
       } catch (e) { this.soon(60000); }
       finally { this.busy = false; if (this.again) { this.again = false; this.soon(300); } }
     },
     async remove(uid) {   // owner only
       const s = FB.sdk, gid = this.gid, ids = [];
-      for (const c of ['notes', 'places', 'walks']) for (const [id, x] of this.docs[c]) if (x.by === uid) ids.push([c, id]);
+      for (const c of ['notes', 'places', 'walks']) for (const [id, x] of this.docs[c]) if (x.by === uid) { ids.push([c, id]); if (c === 'notes') (x.pi || []).forEach(p => ids.push(['pics', uid + '_' + p])); }
       await s.updateDoc(s.doc(FB.db, 'groups', gid), { ['members.' + uid]: s.deleteField() });
       for (let i = 0; i < ids.length; i += 400) {
         const b = s.writeBatch(FB.db);
@@ -397,7 +421,7 @@ const GR = {
     const s = FB.sdk, me = this.me(), gid = G && G.gid, g = G && G.g;
     if (!gid || !g) return;
     const mine = [];
-    for (const c of ['notes', 'places', 'walks']) for (const [id, x] of G.docs[c]) if (x.by === me) mine.push([c, id]);
+    for (const c of ['notes', 'places', 'walks']) for (const [id, x] of G.docs[c]) if (x.by === me) { mine.push([c, id]); if (c === 'notes') (x.pi || []).forEach(p => mine.push(['pics', me + '_' + p])); }
     G.stop(); this.list.delete(gid); this.refresh();
     for (let i = 0; i < mine.length; i += 400) {
       const b = s.writeBatch(FB.db);
@@ -483,6 +507,29 @@ function townFill(k) {   // group map: the first one's colour; deeper where two 
   const c = GR.color(u), m = GX.first.get(k);
   return m && m.size > 1 ? deep(c) : c;
 }
+/* group photos (v2.19.0): a shared memo's photos, 640px (about 0.1 MB), in groups/{gid}/pics/{by}_{photo}.
+   Only members can read them (the rules). The memo's group copy says which are there (pi) and how big (pz). */
+const gkey = (by, p) => 'g_' + by + '_' + p;
+const GPics = {
+  wait: new Map(),
+  fetch(key) {   // g_<by>_<photo> → its photo, from whichever of my groups has it; kept here after
+    if (this.wait.has(key)) return this.wait.get(key);
+    const id = key.slice(2), p = (async () => {
+      if (!FB.sdk || !FB.db) return null;
+      const s = FB.sdk, gs = uniq([GR.cur(), ...GR.live()].filter(Boolean));
+      for (const G of gs) {
+        try {
+          const snap = await s.getDoc(s.doc(FB.db, 'groups', G.gid, 'pics', id));
+          if (snap.exists()) { const o = snap.data() || {}; if (/^data:image\//.test(o.d || '')) { await Thumbs.put(key, o.d, false, /^data:image\//.test(o.s || '') ? o.s : null); return o.d; } }
+        } catch (e) {}
+      }
+      return null;
+    })();
+    this.wait.set(key, p); p.finally(() => setTimeout(() => this.wait.delete(key), 30000));
+    return p;
+  },
+  bytes(G) { let b = 0; for (const n of (G && G.docs.notes || new Map()).values()) for (const v of Object.values(n.pz || {})) b += +v || 0; return b; }
+};
 const gLabel = G => { const g = G && G.g; if (!g) return 'グループ'; const os = Object.entries(g.members || {}).filter(([u]) => u !== GR.me()); return os.length === 1 ? (os[0][1].name || g.name) : g.name || 'グループ'; };   // two of you: the other's name; more: the group's
 const withName = w => (GR.g && GR.g.members && GR.g.members[w.u] && GR.g.members[w.u].name) || w.n || '…';
 const withText = n => !n.w ? '' : n.w.y ? (w => w.u === GR.me() ? 'いっしょに' : `${withName(w)}と、いっしょに`)(n.w) : 'わたしも行った';   // with your memo: just いっしょに (it sits by yours)
@@ -568,7 +615,7 @@ function grPaintBox() {
   const G = GR.list.get(bx);
   $('#grNew').hidden = bx !== 'new' || gs.length >= GMAX;
   $('#grIn').hidden = !G || !G.on();
-  st.textContent = gs.length ? '参加中：' + gs.map(x => x.g ? `「${x.g.name}」${Object.keys(x.g.members || {}).length}人` : '読み込んでいます…').join('　') : (GR.msg ? GR.msg + '　' : '') + 'グループを作って招待リンクを送ると、いっしょに歩く人の町が1枚の地図に色分けで重なります。招待されたときは、そのリンクを開いてください。';
+  st.textContent = gs.length ? '参加中：' + gs.map(x => x.g ? `「${x.g.name}」${Object.keys(x.g.members || {}).length}人・写真 ${(GPics.bytes(x) / 1048576).toFixed(1)} MB` : '読み込んでいます…').join('　') + '（写真は無料の枠 1,000 MB の中）' : (GR.msg ? GR.msg + '　' : '') + 'グループを作って招待リンクを送ると、いっしょに歩く人の町が1枚の地図に色分けで重なります。招待されたときは、そのリンクを開いてください。';
   if (!G || !G.on()) return;
   const me = GR.me(), owner = G.g.owner === me, ms = G.members();
   const list = $('#grMembers'); list.innerHTML = '';
