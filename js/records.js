@@ -190,6 +190,7 @@ const Thumbs = {
     if (/^data:image\//.test(x)) return x;
     if (this.mem.has(x)) return this.mem.get(x);
     try { const v = await idbReq((await this.os()).get(x)); if (v && v.d) { this.mem.set(x, v.d); if (v.s) this.memS.set(x, v.s); return v.d; } } catch (e) {}
+    if (x.startsWith('g_')) return GPics.fetch(x);   // a group member's photo: read it from the group once
     return null;   // not on this device (photos are not copied between devices)
   },
   async small(x) {
@@ -217,9 +218,9 @@ const Thumbs = {
     }
   },
   async count() { try { return await idbReq((await this.os()).count()); } catch (e) { return 0; } },
-  async keys() { try { return await idbReq((await this.os()).getAllKeys()); } catch (e) { return []; } },
+  async keys() { try { return (await idbReq((await this.os()).getAllKeys())).filter(k => !String(k).startsWith('g_')); } catch (e) { return []; } },   // your own photos (others' are only a copy read from the group)
   async entries() {
-    try { const o = await this.os(), kq = o.getAllKeys(), vq = o.getAll(); const ks = await idbReq(kq), vs = await idbReq(vq); return ks.map((k, i) => [k, vs[i] || {}]); } catch (e) { return []; }
+    try { const o = await this.os(), kq = o.getAllKeys(), vq = o.getAll(); const ks = await idbReq(kq), vs = await idbReq(vq); return ks.map((k, i) => [k, vs[i] || {}]).filter(([k]) => !String(k).startsWith('g_')); } catch (e) { return []; }
   },
   async all() { const out = {}; for (const [k, v] of await this.entries()) if (v.d) out[k] = v.d; return out; },
   // until 2.3.1 photos were also copied to your cloud space: bring them down to this device, then remove them there.
