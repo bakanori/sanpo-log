@@ -299,8 +299,9 @@ function renderDrawer() {
         b.innerHTML = '<div class="d"></div><div class="p"></div><div class="t"></div>';
         b.querySelector('.d').append(whoChip(n.by), document.createTextNode(fmtDay(n.d) + (n.at ? '  ' + n.at : '')));
         b.querySelector('.p').textContent = placeLabel(n.k);
-        const nph = +n.ph || (n.im || []).length || (Array.isArray(n.imd) ? n.imd.length : 0);
-        b.querySelector('.t').textContent = n.t || n.x || withText(n) || (nph ? (n.by === me ? `写真 ${nph} 枚（この端末に）` : `写真 ${nph} 枚は、本人の手もとに`) : '');
+        const nph = shotCount(n), said = n.t || n.x || withText(n);
+        b.querySelector('.t').textContent = said || (nph ? (n.by === me ? `写真 ${nph} 枚（この端末に）` : `写真 ${nph} 枚は、本人の手もとに`) : '');
+        const mk = (said || !nph) && phMark(n); if (mk) b.querySelector('.d').prepend(mk);   // 写真 3, at the right end of the first line
         b.onclick = () => { Pane.leave(); jumpTo(n.k); };
         frag.appendChild(n.by === me && Store.notes.has(n.id) ? swipeRow(b, Store.notes.get(n.id)) : b);   // けす: only your own
       });
@@ -349,6 +350,7 @@ function renderDrawer() {
       b.querySelector('.d').textContent = n.d.replace(/-/g, '.');
       b.querySelector('.p').textContent = placeLabel(n.k);
       b.querySelector('.t').textContent = n.t || n.x || '';
+      const mk = phMark(n); if (mk) b.appendChild(mk);
       b.onclick = () => { Pane.leave(); jumpTo(n.k); };
       frag.appendChild(swipeRow(b, n));
     });
