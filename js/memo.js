@@ -555,6 +555,7 @@ function renderEntries() {
         if (grp) { const w = whoChip(n.by || GR.me()); w.lastChild.remove(); b.querySelector('.d').prepend(w); }
         b.querySelector('.p').textContent = placeName(n.k);
         b.querySelector('.t').textContent = n.t || n.x || withText(n);
+        const mk = phMark(n); if (mk) b.appendChild(mk);
         b.onclick = () => jumpTo(n.k);
         box.appendChild(b);
       });
