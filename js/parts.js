@@ -264,6 +264,7 @@ function closePanel(id, quiet) {
   const p = $('#' + id); p.classList.remove('open');
   document.body.classList.remove(id + '-open');
   if (id === 'sheet' || id === 'wsheet') { $('#editBar').hidden = true; document.body.classList.remove('editing'); }
+  if (id === 'sheet') { p.classList.remove('writing'); document.body.classList.remove('composing', 'composing-day'); composeFrom = null; composeDay = null; }
   if (id === 'sheet' && !quiet) { select(null); }
   if (id === 'wsheet') { curWalk = null; theirDay = null; editing = null; Replay.stop(); welcomeDay = null; }
   if (id === 'drawer') syncTools();
