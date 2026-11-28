@@ -453,7 +453,7 @@ body:not(.sp):is(.sheet-open,.wsheet-open,.drawer-open) #hint{opacity:0}
 
 /* drawer */
 .tabs{position:relative;display:flex;gap:2px;margin:-6px 0 0 -8px;width:fit-content;max-width:calc(100% - 40px)}   /* only as wide as its tabs: the × stays pressable */
-.tabs button{font:12px/1 var(--sans);letter-spacing:.06em;color:#76766f;min-height:36px;min-width:48px;padding:0 8px;transition:color var(--ui)}
+.tabs button{font:12px/1 var(--sans);letter-spacing:.06em;color:#76766f;min-height:36px;min-width:48px;padding:0 8px;white-space:nowrap;flex:none;transition:color var(--ui)}   /* a name stays on one line */
 .tabs button.on{color:var(--ink)}
 .tabs .bar{position:absolute;left:0;bottom:0;width:0;height:2px;border-radius:1px;background:var(--ink);pointer-events:none;
   transition:transform var(--t-switch) var(--ease-out),width var(--t-switch) var(--ease-out)}   /* the underline glides to the tab you chose */
@@ -792,6 +792,7 @@ body.rec .brand i{animation:pulse 1.6s infinite}
   .rule{margin:12px 0 4px}
 }
 /* phones in landscape: phone features, side panels, compact header */
+@media (max-width:359px){.tabs button{min-width:44px;padding:0 6px}}   /* a small phone: the four tabs still fit beside the × */
 @media (max-height:520px) and (min-width:721px){
   #top{padding:calc(10px + var(--safe-t)) calc(16px + var(--safe-r)) 16px calc(16px + var(--safe-l));background:linear-gradient(to bottom,rgba(239,239,234,.94) 70%,rgba(239,239,234,0))}
   #crumb{margin-top:8px}
