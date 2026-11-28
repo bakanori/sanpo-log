@@ -81,6 +81,10 @@ function postTime(u) {
   } catch (e) { return null; }
 }
 const noteLinks = n => Array.isArray(n.p) ? n.p.filter(u => /^https?:\/\//.test(u)) : [];
+// photos a memo has: taken on the phone (someone else's: how many stay with them) and posts (Instagram・X)
+const shotCount = n => +n.ph || (n.im || []).length + (Array.isArray(n.imd) ? n.imd.length : 0);
+const photoCount = n => shotCount(n) + noteLinks(n).filter(photoPost).length;
+function phMark(n) { const c = photoCount(n); if (!c) return null; const s = document.createElement('span'); s.className = 'phn'; s.textContent = `写真 ${c}`; return s; }   // a list row says there are photos; the row itself still opens the town
 const capOf = n => [n.d ? n.d.slice(5).replace('-', '.') + (n.at ? ' ' + n.at : '') : '', n.k ? placeName(n.k) : '', n.t].filter(Boolean).join(' · ');
 // what the viewer shows for one memo: its own small photos first, then posts that open inside
 const noteItems = n => (n.im || []).map(img => ({ img, cap: capOf(n), nid: n.id, by: n.by }))
