@@ -301,10 +301,12 @@ body.sp.sheet-open #fab,body.sp.drawer-open #fab,body.sp.wsheet-open #fab{transf
 .entry .pl{grid-column:1/3}
 .plink{font-size:12px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#d0d0ca}
 .plink:hover{color:var(--ink)}
-.mlog{width:100%;text-align:left;display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid #f0f0eb}
+.mlog{width:100%;text-align:left;display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid #f0f0eb}
 .mlog .d{font:10px/1 var(--mono);color:var(--mute)}
 .mlog .p{font-size:12px;white-space:nowrap}
 .mlog .t{font-size:12px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phn{font:10px/1 var(--mono);color:var(--mute);letter-spacing:.06em;white-space:nowrap}   /* 写真 3: there are photos (quiet, like the date) */
+.log .d .phn{float:right;margin-left:12px}
 .mlog:hover .p{text-decoration:underline;text-underline-offset:3px}
 .walk{width:100%;text-align:left;display:block;padding:12px 0;border-bottom:1px solid #efefea}
 .walk .d{display:flex;justify-content:space-between;font:10px/1 var(--mono);color:var(--mute);letter-spacing:.06em}
