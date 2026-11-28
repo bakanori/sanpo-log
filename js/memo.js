@@ -392,8 +392,9 @@ function otherEntry(n, opt) {   // someone else's memo in the group: read only, 
   d.querySelector('.dx').textContent = n.x || '';
   d.querySelector('.dx').style.borderLeftColor = GR.color(n.by);
   if (n.s && typeof n.s === 'object') d.querySelector('.shr').appendChild(shopChip({ n: String(n.s.n || '').slice(0, 80), u: mapUrl(n.s.u) ? n.s.u : '', a: String(n.s.a || '').slice(0, 160) }, n.k)); else d.querySelector('.shr').remove();
-  const nph = +n.ph || (Array.isArray(n.imd) ? n.imd.length : 0);
-  if (nph) d.querySelector('.ph').appendChild(el2('span', 'phnote', `写真 ${nph} 枚は、本人の手もとに`));
+  const nph = +n.ph || (Array.isArray(n.imd) ? n.imd.length : 0), pi = Array.isArray(n.pi) ? n.pi : [];
+  if (pi.length) d.querySelector('.ph').appendChild(thumbStrip({ ...n, im: pi.map(p => gkey(n.by, p)), imd: null }));   // their shared photos (v2.19.0)
+  if (nph > pi.length) d.querySelector('.ph').appendChild(el2('span', 'phnote', pi.length ? `ほか ${nph - pi.length} 枚は、本人の手もとに` : `写真 ${nph} 枚は、本人の手もとに`));
   d.querySelector('.ph').appendChild(chips(noteLinks(n), n));
   d.querySelector('.tg').appendChild(tagChips(Array.isArray(n.tags) ? n.tags : []));
   const wr = withRow(n, n.by); if (wr) d.appendChild(wr);
