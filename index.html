@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=8ab3272a24">
+<link rel="stylesheet" href="css/app.css?v=6365b29ed5">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -42,7 +42,7 @@
     <nav id="crumb"></nav>
     <div id="title"><span id="namePre"></span><h1 id="name">日本</h1><button id="memoHere" hidden>＋ メモ</button></div>
     <div id="kind">日本</div>
-    <button id="bData2" type="button" aria-label="設定（スマホとPCをそろえる・みんなで・バックアップ）"><i></i>設定</button>
+    <button id="bData2" type="button" aria-label="設定（スマホとPCをそろえる・グループ・バックアップ）"><i></i>設定</button>
     <p id="intro" hidden></p>
   </div>
   <div id="stats">
@@ -193,9 +193,9 @@
     </div></details>
     <div id="a2hsBox" hidden><div class="rule">ホーム画面に置く（アプリのように使う）</div><p id="a2hs"></p></div>
     </section>
-    <section class="mbox" id="boxGroup"><h4>みんなで</h4>
+    <section class="mbox" id="boxGroup"><h4>グループ</h4>
     <div id="grBox" hidden>
-      <div class="rule">グループ（みんなで1枚の地図）</div>
+      <div class="rule">いっしょに歩く人と、1枚の地図</div>
       <p id="grState"></p>
       <div id="grTabs" class="pick" hidden></div>
       <div id="grNew"><input id="grName" maxlength="24" autocomplete="off" placeholder="グループ名（例：散歩部）"><div class="acts"><button class="btn" id="grMake">グループを作る</button></div></div>
@@ -232,15 +232,15 @@
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.16.0', VERSION_DATE = '2026.11.28';
+const VERSION = '2.17.0', VERSION_DATE = '2026.11.28';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
-<script src="js/parts.js?v=724fcc8b9c"></script>
+<script src="js/parts.js?v=6c9846647a"></script>
 <script src="js/records.js?v=6c1747df84"></script>
-<script src="js/sync.js?v=2197bdfa9e"></script>
+<script src="js/sync.js?v=e73f9847f2"></script>
 <script src="js/map.js?v=594dc3937b"></script>
-<script src="js/memo.js?v=d0ef305c5b"></script>
-<script src="js/screens.js?v=c50d2da6ce"></script>
+<script src="js/memo.js?v=0835cb4e89"></script>
+<script src="js/screens.js?v=44f90cc353"></script>
 <script src="js/start.js?v=86e2528620"></script>
 </body>
 </html>
