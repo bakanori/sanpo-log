@@ -277,34 +277,45 @@ function renderDrawer() {
         GR.live().forEach(G => pk.appendChild(mkBtn(G.g.name, 'sc' + (GR.cur() === G ? ' on' : ''), () => { GR.view = G.gid; GR.saveView(); groupIndex(); paintGroup(); changed(); renderDrawer(); })));
         frag.appendChild(pk);
       }
-      const me = GR.me();
-      const dayRows = GX.days.map(w => ({ ...w, day: true })).filter(w => !q || w.title.includes(q) || w.sum.includes(q) || GR.name(w.by).includes(q));
+      const me = GR.me(), key = n => n.by + '_' + n.id;
+      const dayRows = GX.days.filter(w => !q || w.title.includes(q) || w.sum.includes(q) || GR.name(w.by).includes(q));
       const all = [...[...Store.notes.values()].filter(n => GR.isShared(n)).map(n => ({ ...n, by: me })), ...GX.feed]
         .filter(n => !q || (n.t || '').includes(q) || (n.x || '').includes(q) || placeLabel(n.k).includes(q) || GR.name(n.by).includes(q)).sort(newestFirst).slice(0, 200);
-      for (const w of dayRows) { const i = all.findIndex(n => n.d <= w.d); all.splice(i < 0 ? all.length : i, 0, w); }   // a day sits above its memos
-      if (!all.length) empty(q ? '見つかりませんでした' : `まだ「${GR.g.name}」に共有されたメモはありません。書くときの「共有」で「${GR.g.name}」を選ぶと、ここに出ます。`);
-      let month = '';
-      all.forEach(n => {
-        if (n.d.slice(0, 7) !== month) { month = n.d.slice(0, 7); const r = document.createElement('div'); r.className = 'rule'; r.textContent = month.replace('-', '.'); frag.appendChild(r); }
-        if (n.day) {   // a shared day: its name, and how many towns it passed
-          const b = document.createElement('button'); b.className = 'log dayrow';
-          b.innerHTML = '<div class="d"></div><div class="p"></div><div class="t"></div>';
-          b.querySelector('.d').append(whoChip(n.by), document.createTextNode(fmtDay(n.d) + ' の散歩'));
-          b.querySelector('.p').textContent = (n.title || '名前のない散歩') + (n.tw.length ? `（通った町 ${n.tw.length}）` : '');
-          b.querySelector('.t').textContent = n.sum.replace(/\s+/g, ' ').slice(0, 60);
-          b.onclick = () => openTheirDay(n.by, n.d);
-          frag.appendChild(b); return;
-        }
-        const b = document.createElement('button'); b.className = 'log';
-        b.innerHTML = '<div class="d"></div><div class="p"></div><div class="t"></div>';
-        b.querySelector('.d').append(whoChip(n.by), document.createTextNode(fmtDay(n.d) + (n.at ? '  ' + n.at : '')));
-        b.querySelector('.p').textContent = placeLabel(n.k);
-        const nph = shotCount(n), said = n.t || n.x || withText(n);
-        b.querySelector('.t').textContent = said || (nph ? (n.by === me ? `写真 ${nph} 枚（この端末に）` : `写真 ${nph} 枚は、本人の手もとに`) : '');
-        const mk = (said || !nph) && phMark(n); if (mk) b.querySelector('.d').prepend(mk);   // 写真 3, at the right end of the first line
-        b.onclick = () => { Pane.leave(); jumpTo(n.k); };
-        frag.appendChild(n.by === me && Store.notes.has(n.id) ? swipeRow(b, Store.notes.get(n.id)) : b);   // けす: only your own
-      });
+      // 「いっしょに行った」 with nothing of its own is an answer to a memo, not a memo: it shows as a dot on that memo's town
+      const inList = new Set(all.map(key));
+      const bare = n => n.w && n.w.y && !(n.t || n.x || shotCount(n) || noteLinks(n).length || n.s) && inList.has(n.w.u + '_' + n.w.i);
+      const shown = all.filter(n => !bare(n));
+      if (!shown.length && !dayRows.length) empty(q ? '見つかりませんでした' : `まだ「${GR.g.name}」に共有されたメモはありません。書くときの「共有」で「${GR.g.name}」を選ぶと、ここに出ます。`);
+      const jn = u => ((GR.g.members || {})[u] || {}).joined || 0;   // the dots always in one order: who joined first
+      const dots = uids => { const s = el2('span', 'gdots'); [...uids].sort((a, b) => jn(a) - jn(b)).forEach(u => { const i = document.createElement('i'); i.style.background = GR.color(u); i.title = GR.name(u); s.appendChild(i); }); return s; };
+      const along = n => [n.by, ...(GX.together.get(key(n)) || [])];
+      const days = [...new Set([...shown.map(n => n.d), ...dayRows.map(w => w.d)])].sort().reverse();
+      for (const d of days) {
+        const ns = shown.filter(n => n.d === d).sort(byTime), ws = dayRows.filter(w => w.d === d);   // a day reads from the morning
+        const who = [...new Set([...ns.flatMap(along), ...ws.map(w => w.by)])];
+        const h = el2('div', 'gday'); h.dataset.d = d; h.append(el2('span', '', fmtDay(d)), dots(who)); frag.appendChild(h);
+        ws.forEach(w => {   // a shared day: its name, and how many towns it passed
+          const b = mkBtn('', 'gwalk', () => openTheirDay(w.by, w.d));
+          b.append(dots([w.by]), el2('span', 'gt', (w.title || '名前のない散歩') + (w.tw.length ? `（通った町 ${w.tw.length}）` : '') + ' ›'));
+          frag.appendChild(b);
+        });
+        const blocks = [];
+        ns.forEach(n => { const l = blocks[blocks.length - 1]; if (l && l.k === n.k) l.ns.push(n); else blocks.push({ k: n.k, ns: [n] }); });
+        blocks.forEach(bl => {
+          const box = el2('div', 'gblk'), ppl = [...new Set(bl.ns.flatMap(along))];
+          const hd = mkBtn('', 'gpl', () => { Pane.leave(); jumpTo(bl.k); });
+          hd.append(el2('span', 'tm', bl.ns[0].at || '--:--'), el2('span', 'pn', placeName(bl.k) || placeLabel(bl.k)));
+          if (ppl.length > 1) { hd.append(dots(ppl), el2('span', 'gw', 'いっしょ')); }
+          box.appendChild(hd);
+          bl.ns.forEach(n => {
+            const ln = mkBtn('', 'gln', () => { Pane.leave(); jumpTo(n.k, n.id, n.by); });
+            const tx = el2('span', 'gt', n.t || n.x || withText(n) || (shotCount(n) ? '（写真だけ）' : '（メモなし）'));
+            ln.append(dots([n.by]), tx); const mk = phMark(n); if (mk) ln.appendChild(mk);
+            box.appendChild(ln);
+          });
+          frag.appendChild(box);
+        });
+      }
     }
   } else if (!dTag) {
     const tags = [...IX.tagN.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).filter(([t]) => !q || t.includes(normTag(q)));
@@ -351,13 +362,14 @@ function renderDrawer() {
       b.querySelector('.p').textContent = placeLabel(n.k);
       b.querySelector('.t').textContent = n.t || n.x || '';
       const mk = phMark(n); if (mk) b.appendChild(mk);
-      b.onclick = () => { Pane.leave(); jumpTo(n.k); };
-      frag.appendChild(swipeRow(b, n));
+      b.onclick = () => { Pane.leave(); jumpTo(n.k, n.id); };
+      frag.appendChild(b);
     });
   }
   body.appendChild(frag);
 }
-function jumpTo(k) {
+function jumpTo(k, id, by) {   // id: the memo to show when the place opens (it is lit for a moment)
+  pendingNote = id ? { id, by: by || null } : null;
   pendingSel = k;
   const h = k[0] === 'p' ? k.slice(1) : k.slice(1, 6);
   origin = null;
@@ -469,7 +481,7 @@ function renderWalk() {
     });
     sum.appendChild(row);
     const to = GR.live().filter(sel);
-    if (to.length) sum.appendChild(el2('p', 'shnote', `「${to.map(G => G.g.name).join('」「')}」のみんなにも見えます：名前・この日のこと・この日のメモ・通った町（道の線は出ません）`));
+    if (to.length) sum.appendChild(el2('p', 'shnote', `${to.map(gLabel).join('・')}にも見えます：名前・この日のこと・この日のメモ・通った町（道の線は出ません）`));
   }
   const add = el2('div', 'addday');   // この日に足す: what used to sit on top of ノート, now where the day is already chosen
   add.appendChild(el2('span', 'lab', 'この日に足す'));
@@ -479,7 +491,7 @@ function renderWalk() {
   body.appendChild(add);
   const r = document.createElement('div'); r.className = 'rule'; r.textContent = `メモ ${st.ns.length}`; photosBtn(r, st.ns); body.appendChild(r);
   if (!st.ns.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'この日のメモはありません。'; body.appendChild(e); }
-  st.ns.forEach(n => body.appendChild(swipeRow(entryNode(n, { place: true, timeOnly: true }), n)));
+  st.ns.forEach(n => body.appendChild(kesuOn(entryNode(n, { place: true, timeOnly: true }), n)));
 }
 function editWalk(node, d) {
   editing = 'walk';
