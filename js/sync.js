@@ -345,7 +345,7 @@ const GR = {
   groups() { return [...this.list.values()]; },
   live() { return this.groups().filter(G => G.on()); },
   gids() { return [...this.list.keys()]; },
-  cur() {   // the group the map and ノート → みんな show (when 自分 is chosen: the first one, for the lists)
+  cur() {   // the group the map and ノート → あなたと show (when 自分 is chosen: the first one, for the lists)
     const v = this.view !== 'me' && this.list.get(this.view);
     return v || this.live()[0] || this.groups()[0] || null;
   },
@@ -414,7 +414,7 @@ const GR = {
     await this.setPointer(this.gids());
     if (!quiet) toast(`「${g.name}」から抜けました（自分の記録はそのまま残っています）`);
   },
-  boxG() { const gs = this.groups(); return this.list.get(this.box) || (this.box === 'new' ? null : this.cur() || gs[0] || null); },   // the group shown in 設定 → みんなで
+  boxG() { const gs = this.groups(); return this.list.get(this.box) || (this.box === 'new' ? null : this.cur() || gs[0] || null); },   // the group shown in 設定 → グループ
   want() { const c = this.cur(); return c ? c.want() : { notes: new Map(), places: new Map(), walks: new Map() }; },   // what the group being looked at gets (tests, older callers)
   saveView() { try { localStorage.setItem('sanpo-gview', this.view); } catch (e) {} },
   soon(ms) { for (const G of this.list.values()) G.soon(ms); },
@@ -425,11 +425,11 @@ const GR = {
     const gid = this.pending();
     if (!gid || !FB.enabled() || !FB.known || this.joining) return;
     if (this.list.has(gid)) { this.clearPending(); closePanel('join'); this.view = gid; this.saveView(); this.refresh(); toast('このグループに参加しています'); return; }
-    if (this.list.size >= GMAX) { this.clearPending(); closePanel('join'); toast(`グループは${GMAX}つまでです。設定の「みんなで」から、どれかを抜けてから開いてください`, 4600); return; }
+    if (this.list.size >= GMAX) { this.clearPending(); closePanel('join'); toast(`グループは${GMAX}つまでです。設定の「グループ」から、どれかを抜けてから開いてください`, 4600); return; }
     let ok = false; try { ok = localStorage.getItem('sanpo-join-ok') === '1'; } catch (e) {}
     if (FB.user && ok) return this.doJoin(gid);
     $('#joinText').textContent = (FB.user ? '' : '参加するには、Googleでログインしてください（スマホとPCの同期と同じログインです）。') +
-      (this.list.size ? '今入っているグループは、そのままです。もう1つ参加します。' : 'みんなの歩いた町が、1枚の地図に色分けで重なります。');
+      (this.list.size ? '今入っているグループは、そのままです。もう1つ参加します。' : 'いっしょに歩く人の町が、1枚の地図に色分けで重なります。');
     $('#joinOk').textContent = FB.user ? '参加する' : 'Googleでログインして参加';
     $('#join').classList.add('open');
   },
@@ -483,8 +483,9 @@ function townFill(k) {   // group map: the first one's colour; deeper where two 
   const c = GR.color(u), m = GX.first.get(k);
   return m && m.size > 1 ? deep(c) : c;
 }
-const withName = w => w.u === GR.me() ? 'あなた' : (GR.g && GR.g.members && GR.g.members[w.u] && GR.g.members[w.u].name) || w.n || '…';
-const withText = n => !n.w ? '' : n.w.y ? (withName(n.w) === 'あなた' ? 'あなたと、いっしょに' : `${withName(n.w)}さんと、いっしょに`) : 'わたしも行った';
+const gLabel = G => { const g = G && G.g; if (!g) return 'グループ'; const os = Object.entries(g.members || {}).filter(([u]) => u !== GR.me()); return os.length === 1 ? (os[0][1].name || g.name) : g.name || 'グループ'; };   // two of you: the other's name; more: the group's
+const withName = w => (GR.g && GR.g.members && GR.g.members[w.u] && GR.g.members[w.u].name) || w.n || '…';
+const withText = n => !n.w ? '' : n.w.y ? (w => w.u === GR.me() ? 'いっしょに' : `${withName(w)}と、いっしょに`)(n.w) : 'わたしも行った';   // with your memo: just いっしょに (it sits by yours)
 const mdy = d => { const [y, m, dd] = d.split('-'); return `${y === today().slice(0, 4) ? '' : y + '年'}${+m}月${+dd}日`; };
 function withRow(n, by) {   // under a memo: who came along (いっしょ), and for others' memos: わたしも行った
   const row = el2('div', 'also');
@@ -534,7 +535,7 @@ function paintGroup() {
     const seg = $('#grp .gseg'); seg.querySelectorAll('.gv').forEach(b => b.remove());
     $('#gvMe').classList.toggle('on', !GR.showing());
     GR.live().forEach((G, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'gv' + (GR.showing() && GR.cur() === G ? ' on' : ''); b.textContent = G.g.name || 'みんな'; b.title = `「${G.g.name}」のみんなの地図`;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'gv' + (GR.showing() && GR.cur() === G ? ' on' : ''); b.textContent = G.g.name || 'グループ'; b.title = `「${G.g.name}」の地図`;
       if (i === 0) b.id = 'gvAll';
       b.onclick = () => { GR.view = G.gid; GR.saveView(); groupIndex(); paintGroup(); changed(); };
       seg.appendChild(b);
@@ -567,7 +568,7 @@ function grPaintBox() {
   const G = GR.list.get(bx);
   $('#grNew').hidden = bx !== 'new' || gs.length >= GMAX;
   $('#grIn').hidden = !G || !G.on();
-  st.textContent = gs.length ? '参加中：' + gs.map(x => x.g ? `「${x.g.name}」${Object.keys(x.g.members || {}).length}人` : '読み込んでいます…').join('　') : (GR.msg ? GR.msg + '　' : '') + 'グループを作って招待リンクを送ると、みんなの歩いた町が1枚の地図に色分けで重なります。招待されたときは、そのリンクを開いてください。';
+  st.textContent = gs.length ? '参加中：' + gs.map(x => x.g ? `「${x.g.name}」${Object.keys(x.g.members || {}).length}人` : '読み込んでいます…').join('　') : (GR.msg ? GR.msg + '　' : '') + 'グループを作って招待リンクを送ると、いっしょに歩く人の町が1枚の地図に色分けで重なります。招待されたときは、そのリンクを開いてください。';
   if (!G || !G.on()) return;
   const me = GR.me(), owner = G.g.owner === me, ms = G.members();
   const list = $('#grMembers'); list.innerHTML = '';
