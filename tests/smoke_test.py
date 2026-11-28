@@ -207,11 +207,18 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     await m.evaluate("() => [...document.querySelectorAll('#rtActs button')].find(b => b.textContent === '別の日に行った').click()"); await m.wait_for_timeout(300)
     await m.evaluate("() => { document.querySelector('#rtBody input[type=date]').value = '2025-05-01'; [...document.querySelectorAll('#rtActs button')].find(b => b.textContent === 'のこす').click(); }"); await m.wait_for_timeout(1500)
     check('group: another, earlier day makes the town mine', await m.evaluate("() => townNodes[22].style.fill === hexRgb(deep(GR.color('u1'))) && $('#sStat').textContent.indexOf('あなた') < $('#sStat').textContent.indexOf('はなこ')"))
-    # a day shared with the group: its towns passed are coloured, and it can be read from ノート → みんな (never the line)
+    # a day shared with the group: its towns passed are coloured, and it can be read from ノート → あなたと (never the line)
     await m.evaluate("""() => { const M = window.__FBMOCK, ts = D.towns['14204'];
       M.__write(`groups/${GR.gid}/walks/u2_2026-11-23`, { d: '2026-11-23', title: 'ニトリ、サイゼリア', sum: '昼飲み', tags: ['散歩部'], tw: [ts[30].k, ts[31].k], u: Date.now(), by: 'u2' }); }""")
     await m.wait_for_timeout(1200)
     await m.evaluate("() => { closePanel('sheet'); openDrawer('group'); }"); await m.wait_for_timeout(700)
+    tabs = await m.evaluate("() => [...document.querySelectorAll('#drawer .tabs button')].filter(b => !b.hidden).map(b => b.textContent)")
+    check('group: ノート begins with あなたと (before 場所)', tabs == ['あなたと', '場所', '散歩', 'タグ'] and await m.evaluate("() => $('#t_group').classList.contains('on')"), tabs)
+    await m.evaluate("""() => { const M = window.__FBMOCK, id = 'ph' + Date.now();
+      M.__write(`groups/${GR.gid}/notes/u2_${id}`, { id, k: D.towns['14204'][23].k, d: '2026-11-24', t: 'はなこの写真', ph: 2, tags: ['散歩部'], u: Date.now(), by: 'u2' }); }""")
+    await m.wait_for_timeout(1200); await m.evaluate("() => renderDrawer()"); await m.wait_for_timeout(300)
+    r = await m.evaluate("() => [...document.querySelectorAll('#dBody .log:not(.dayrow)')].map(b => [b.querySelector('.t').textContent, (b.querySelector('.phn') || {}).textContent || ''])")
+    check('group: a memo with photos says 写真 2 in あなたと (and only that one)', ['はなこの写真', '写真 2'] in r and ['はなこのメモ', ''] in r, r)
     ok = await m.evaluate("() => townNodes[30].style.fill === hexRgb(GR.color('u2')) && [...document.querySelectorAll('#dBody .log.dayrow')].some(b => b.textContent.includes('ニトリ、サイゼリア'))")
     await m.evaluate("() => document.querySelector('#dBody .log.dayrow').click()"); await m.wait_for_timeout(1200)
     check('group: a shared day shows its towns, and opens to read (no line)', ok and await m.evaluate("() => $('#wTitle').textContent === 'ニトリ、サイゼリア' && !$('#track').getAttribute('d') && $('#wBody').innerText.includes('通った町 2')"))
@@ -225,7 +232,7 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     r = await m.evaluate("""() => { const n = [...Store.notes.values()].find(x => x.t === '家族だけ'), M = window.__FBMOCK.__store, [a, b] = GR.gids();
       return [M.has('groups/' + a + '/notes/u1_' + n.id), M.has('groups/' + b + '/notes/u1_' + n.id)]; }""")
     check('group: 共有 sends a memo only to the group chosen', r == [False, True], r)
-    # けす from みんな: only my own memo slides; it goes from the group too (and says so)
+    # けす from あなたと: only my own memo slides; it goes from the group too (and says so)
     await m.evaluate("() => { GR.view = GR.gids()[1]; GR.saveView(); groupIndex(); paintGroup(); changed(); closePanel('sheet'); openDrawer('group'); }"); await m.wait_for_timeout(800)
     rows = await m.evaluate("() => [...document.querySelectorAll('#dBody .log')].map(b => [b.querySelector('.t').textContent, b.parentNode.classList.contains('swd')])")
     await swipe_left(m, await ctx.new_cdp_session(m), '#dBody .swd > .log')
@@ -233,7 +240,7 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     r = await m.evaluate("() => { const M = window.__FBMOCK.__store, b = GR.gids()[1]; return [$('#toast').textContent, [...Store.notes.values()].some(x => x.t === '家族だけ'), [...M.keys()].some(k => k.startsWith('groups/' + b + '/notes/u1_'))]; }")
     await m.evaluate("() => { GR.view = GR.gids()[0]; GR.saveView(); groupIndex(); paintGroup(); changed(); renderDrawer(); }"); await m.wait_for_timeout(800)
     theirs = await m.evaluate("() => [...document.querySelectorAll('#dBody .log')].filter(b => b.textContent.includes('はなこのメモ')).map(b => b.parentNode.classList.contains('swd'))")
-    check('group: けす from みんな — only on my own memos, and gone from the group too', rows == [['家族だけ', True]] and '家族からも' in r[0] and not r[1] and not r[2] and theirs and not any(theirs), [rows, r, theirs])
+    check('group: けす from あなたと — only on my own memos, and gone from the group too', rows == [['家族だけ', True]] and '家族からも' in r[0] and not r[1] and not r[2] and theirs and not any(theirs), [rows, r, theirs])
     check('group: no errors on the page', not errs, errs)
     await ctx.close()
 
