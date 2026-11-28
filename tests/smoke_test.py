@@ -4,7 +4,7 @@ If any check fails, the site is not published and the last good version stays on
 Run locally:  python3 tools/build_site.py && python3 tests/smoke_test.py   (needs: pip install playwright; python -m playwright install chromium)
 Set CHROME=/path/to/chrome to use an installed Chrome instead of Playwright's own.
 """
-import asyncio, os, subprocess, sys, time
+import asyncio, os, re, subprocess, sys, time
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -208,6 +208,32 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     await m.wait_for_timeout(1200); await m.evaluate("() => renderDrawer()"); await m.wait_for_timeout(300)
     r = await m.evaluate("() => [...document.querySelectorAll('#dBody .gln')].map(b => [b.querySelector('.gt').textContent, (b.querySelector('.phn') || {}).textContent || ''])")
     check('group: a memo with photos says 写真 2 in あなたと (and only that one)', ['はなこの写真', '写真 2'] in r and ['はなこのメモ', ''] in r, r)
+    # group photos (v2.19.0): a shared memo's photos go to the group, small; members see them; they go with the memo
+    pid = await m.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const g = c.getContext('2d');
+      for (let i = 0; i < 300; i++) { g.fillStyle = `hsl(${i * 37 % 360},70%,${30 + i % 40}%)`; g.fillRect(Math.random() * 1600, Math.random() * 1200, 120, 90); }
+      const big = c.toDataURL('image/jpeg', .9), t = await makeThumb(await (await fetch(big)).blob()), id = Thumbs.newId(); await Thumbs.put(id, t.d, false, t.s);
+      Store.putNote({ id: 'gp1', k: D.towns['14204'][24].k, d: today(), t: '写真つき', im: [id], tags: ['散歩部'] }); return id; }""")
+    await m.wait_for_timeout(4500)
+    r = await m.evaluate(f"""() => {{ const M = window.__FBMOCK.__store, p = M.get('groups/' + GR.gid + '/pics/u1_{pid}'), n = M.get('groups/' + GR.gid + '/notes/u1_gp1');
+      return [!!p && p.by === 'u1' && /^data:image\\/jpeg/.test(p.d) && p.d.length < 400000, p ? p.d.length : 0, n && n.pi, n && n.pz && n.pz['{pid}'] > 0, !!n && !n.im]; }}""")
+    check('group photos: a shared memo\'s photo goes to the group (small, < 400 KB), the memo says so', r[0] and r[2] == [pid] and r[3] and r[4], r)
+    await m.evaluate("""async () => { const M = window.__FBMOCK, gid = GR.gid, c = document.createElement('canvas'); c.width = 640; c.height = 480; const g = c.getContext('2d'); g.fillStyle = '#3a6'; g.fillRect(0, 0, 640, 480);
+      const d = c.toDataURL('image/jpeg', .8), s = c.toDataURL('image/jpeg', .5);
+      M.__write(`groups/${gid}/pics/u2_tq1`, { by: 'u2', n: 'hq1', d, s, u: Date.now() });
+      M.__write(`groups/${gid}/notes/u2_hq1`, { id: 'hq1', k: D.towns['14204'][25].k, d: '2026-11-24', t: 'はなこの海', ph: 2, pi: ['tq1'], pz: { tq1: d.length }, tags: ['散歩部'], u: Date.now(), by: 'u2' }); }""")
+    await m.wait_for_timeout(1200); await m.evaluate("() => { closePanel('drawer'); selectTown(25, false); }"); await m.wait_for_timeout(1800)
+    r = await m.evaluate("""async () => { const e = [...document.querySelectorAll('#sEntries .entry.other')].find(x => x.textContent.includes('はなこの海')), im = e && e.querySelector('.thumbs img');
+      return [!!im && /^data:image/.test(im.src || ''), e ? e.querySelector('.phnote').textContent : '', (await Thumbs.keys()).some(k => k.startsWith('g_')), !!(await Thumbs.src('g_u2_tq1'))]; }""")
+    check('group photos: a member\'s shared photo shows on their memo (ほか 1 枚 stays with them); kept here, not in backups', r == [True, 'ほか 1 枚は、本人の手もとに', False, True], r)
+    await m.evaluate("() => [...document.querySelectorAll('#sEntries .entry.other')].find(x => x.textContent.includes('はなこの海')).querySelector('.thumbs img').click()"); await m.wait_for_timeout(900)
+    r = await m.evaluate("() => { const im = $('#igBox img'); const o = [IG.on(), !!im && /^data:image/.test(im.src || ''), $('#igL').textContent]; closePanel('ig', true); return o; }")
+    check('group photos: tapping it opens the big view', r[0] and r[1] and r[2] == '', r)
+    await m.evaluate("() => Store.delNote('gp1')"); await m.wait_for_timeout(3500)
+    r = await m.evaluate(f"() => {{ const M = window.__FBMOCK.__store; return [M.has('groups/' + GR.gid + '/pics/u1_{pid}'), M.has('groups/' + GR.gid + '/notes/u1_gp1')]; }}")
+    check('group photos: a memo gone → its photo gone from the group too', r == [False, False], r)
+    st = await m.evaluate("() => { grPaintBox(); return $('#grState').textContent; }")
+    check('group photos: 設定 says how many MB the group\'s photos take', bool(re.search(r'人・写真 \d+\.\d MB', st)) and '無料の枠 1,000 MB' in st, st)
+    await m.evaluate("() => { closePanel('sheet'); openDrawer('group'); }"); await m.wait_for_timeout(700)
     # あなたと by day (v2.17.0): newest day first; a いっしょ with nothing of its own is a dot on the town, not a line; no 「あなたと、いっしょに」
     hid = await m.evaluate("() => [...GR.docs.notes.values()].find(x => x.t === 'はなこのメモ').id")
     tid = await m.evaluate(f"() => {{ const id = 'tg' + Date.now().toString(36); Store.putNote({{ id, k: D.towns['14204'][22].k, d: '2026-11-10', w: {{ u: 'u2', i: '{hid}', y: 1 }}, tags: ['散歩部'] }}); return id; }}")
