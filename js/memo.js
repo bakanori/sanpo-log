@@ -58,7 +58,29 @@ function paintStat(info) {
   const el = $('#sStat'); el.textContent = '';
   if (!info.who) { el.textContent = info.stat; return; }
   el.appendChild(el2('span', 'wl', 'ここを歩いた人'));
-  for (const [u, d] of info.who) { const c = whoChip(u); if (u === GR.me()) c.lastChild.textContent = 'あなた'; c.appendChild(el2('span', 'wd', mdy(d))); el.appendChild(c); }
+  const theirs = (GX.others && GX.others.get(S.sel.key)) || [];
+  for (const [u, d] of info.who) {
+    const c = whoChip(u); if (u === GR.me()) c.lastChild.textContent = 'あなた'; c.appendChild(el2('span', 'wd', mdy(d)));
+    const ph = u === GR.me() ? null : whoPhotos(theirs.filter(n => n.by === u), u);
+    if (!ph) { el.appendChild(c); continue; }
+    const w = el2('span', 'wu'); w.append(c, ph); el.appendChild(w);   // name, day and photo stay together on one line
+  }
+}
+// by a member's name: their newest photo here, small, and how many (v2.20.0). Not by あなた: yours are in your memos just below
+function whoPhotos(ns, u) {
+  const all = igItems(ns), it = [...all.filter(x => x.img), ...all.filter(x => !x.img)];
+  if (!it.length) return null;
+  const b = el2('button', 'wph'); b.type = 'button'; b.setAttribute('aria-label', `${GR.name(u)}の写真を見る（${it.length}枚）`);
+  const sq = el2('span', 'sq'); b.appendChild(sq);
+  if (it[0].img) {
+    const im = new Image(); im.alt = ''; sq.appendChild(im);
+    const now = Thumbs.memS.get(it[0].img);
+    if (now) { im.src = now; im.className = 'on'; }   // already here: no fade again on every refresh
+    else { im.onload = () => im.classList.add('on'); Thumbs.small(it[0].img).then(d => { if (d) im.src = d; }); }
+  } else { sq.classList.add('lk'); sq.textContent = photoPost(it[0].u).svc === 'x' ? 'X' : 'IG'; }
+  if (it.length > 1) b.appendChild(el2('span', 'wn', `${it.length}枚`));
+  b.onclick = () => IG.open(it, 0);
+  return b;
 }
 const fmtLL = ll => `${Math.abs(ll[1]).toFixed(4)}°${ll[1] >= 0 ? 'N' : 'S'}  ${ll[0].toFixed(4)}°E`;
 const WD = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
