@@ -67,6 +67,7 @@ function paintStat(info) {
   }
 }
 // by a member's name: their newest photo here, small, and how many (v2.20.0). Not by あなた: yours are in your memos just below
+const PIC_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17.5l5-5 3.5 3.5 2.5-2.5 5 5"/></svg>';
 function whoPhotos(ns, u) {
   const all = igItems(ns), it = [...all.filter(x => x.img), ...all.filter(x => !x.img)];
   if (!it.length) return null;
@@ -77,7 +78,7 @@ function whoPhotos(ns, u) {
     const now = Thumbs.memS.get(it[0].img);
     if (now) { im.src = now; im.className = 'on'; }   // already here: no fade again on every refresh
     else { im.onload = () => im.classList.add('on'); Thumbs.small(it[0].img).then(d => { if (d) im.src = d; }); }
-  } else { sq.classList.add('lk'); sq.textContent = photoPost(it[0].u).svc === 'x' ? 'X' : 'IG'; }
+  } else { sq.classList.add('lk'); sq.innerHTML = PIC_MARK; }   // only Instagram / X posts: a plain photo mark (the post says where when opened)
   if (it.length > 1) b.appendChild(el2('span', 'wn', `${it.length}枚`));
   b.onclick = () => IG.open(it, 0);
   return b;
