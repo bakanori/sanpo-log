@@ -228,6 +228,10 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     await m.evaluate("() => [...document.querySelectorAll('#sEntries .entry.other')].find(x => x.textContent.includes('はなこの海')).querySelector('.thumbs img').click()"); await m.wait_for_timeout(900)
     r = await m.evaluate("() => { const im = $('#igBox img'); const o = [IG.on(), !!im && /^data:image/.test(im.src || ''), $('#igL').textContent]; closePanel('ig', true); return o; }")
     check('group photos: tapping it opens the big view', r[0] and r[1] and r[2] == '', r)
+    r = await m.evaluate("""async () => { const u = [...document.querySelectorAll('#sStat .wu')], h = u.find(x => x.textContent.includes('はなこ')), b = h && h.querySelector('.wph');
+      const o = [u.length, !!b && b.getAttribute('aria-label'), !!b && /^data:image/.test(b.querySelector('img').src || ''), [...document.querySelectorAll('#sStat .wu')].some(x => x.textContent.includes('あなた'))];
+      if (b) { b.click(); await new Promise(r => setTimeout(r, 700)); o.push(IG.on(), IG.list.length, IG.list.every(x => x.by === 'u2')); closePanel('ig', true); } return o; }""")
+    check('group photos: by はなこ in ここを歩いた人, her photo, small; it opens hers (none by あなた)', r == [1, 'はなこの写真を見る（1枚）', True, False, True, 1, True], r)
     await m.evaluate("() => Store.delNote('gp1')"); await m.wait_for_timeout(3500)
     r = await m.evaluate(f"() => {{ const M = window.__FBMOCK.__store; return [M.has('groups/' + GR.gid + '/pics/u1_{pid}'), M.has('groups/' + GR.gid + '/notes/u1_gp1')]; }}")
     check('group photos: a memo gone → its photo gone from the group too', r == [False, False], r)
