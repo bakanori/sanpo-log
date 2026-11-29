@@ -438,14 +438,15 @@ body:not(.sp):is(.sheet-open,.wsheet-open,.drawer-open) #hint{opacity:0}
 #sStat .who{margin-left:10px}
 #sStat .wd{color:var(--mute);margin-left:2px}
 #sStat:has(.who){font-size:11px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 0}
-/* 「ここを歩いた人」: a member's photo by their name (v2.20.0) — small, so the memos stay where they are */
+/* 「ここを歩いた人」: a member's photo by their name (v2.20.0) — about twice the text, so the memos stay where they are */
 #sStat .wu{display:inline-flex;align-items:center;white-space:nowrap}
-#sStat .wph{position:relative;display:inline-flex;align-items:center;gap:5px;margin-left:7px;padding:0;border:0;background:none;color:var(--ink);font:11px/1 var(--mono);letter-spacing:.04em;cursor:pointer}
-#sStat .wph:before{content:"";position:absolute;inset:-7px -6px}   /* a fingertip's worth to press */
-#sStat .wph .sq{width:30px;height:30px;border-radius:6px;overflow:hidden;background:#ecece7;display:grid;place-items:center;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+#sStat .wph{position:relative;display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:0;border:0;background:none;color:#555;font:10px/1 var(--mono);letter-spacing:.04em;cursor:pointer}
+#sStat .wph:before{content:"";position:absolute;inset:-12px -11px}   /* a fingertip's worth to press */
+#sStat .wph .sq{width:20px;height:20px;border-radius:4px;overflow:hidden;background:#ecece7;display:grid;place-items:center;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 #sStat .wph .sq img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s var(--ease-out)}
 #sStat .wph .sq img.on{opacity:1}
-#sStat .wph .sq.lk{background:#f6f5f1;border:1px solid var(--hair);font:9px/1 var(--mono);color:var(--mute)}
+#sStat .wph .sq.lk{background:#fff;box-shadow:inset 0 0 0 1px #d9d7d0}
+#sStat .wph .sq.lk svg{width:13px;height:13px;fill:none;stroke:#3a3a3a;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:hover){#sStat .wph:hover .sq{box-shadow:0 0 0 2px var(--ink)}}
 #gLegend .deep i{background:#555}
 #stats #gLegend b{font:400 10px/1 var(--mono);letter-spacing:.04em;color:var(--ink)}
