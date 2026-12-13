@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=b37f5d32f7">
+<link rel="stylesheet" href="css/app.css?v=030a6c28c6">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -123,7 +123,7 @@
   <div class="phead">
     <button class="back" type="button" hidden>‹ <span></span></button>
     <button class="x" data-close="drawer" aria-label="閉じる">×</button>
-    <div class="tabs" role="tablist"><button id="t_group" role="tab" hidden>あなたと</button><button id="t_list" role="tab">場所</button><button id="t_walks" role="tab" class="on">散歩</button><button id="t_tags" role="tab">タグ</button><i class="bar" aria-hidden="true"></i></div>
+    <div class="tabs" role="tablist"><button id="t_group" role="tab" hidden>あなたと</button><button id="t_list" role="tab">場所</button><button id="t_walks" role="tab" class="on">散歩</button><button id="t_tags" role="tab">タグ</button><button id="t_photo" role="tab">写真</button><i class="bar" aria-hidden="true"></i></div>
     <input class="filter" id="dFilter" placeholder="名前で絞り込み" autocomplete="off">
   </div>
   <div class="pbody" id="dBody"></div>
@@ -170,6 +170,7 @@
   <div class="igf" id="igBox"><div class="igl" id="igL"></div></div>
   <div class="igh" id="igH"></div>
   <div class="igacts" id="igActs" hidden><a class="btn igopen" id="igGo" target="_blank" rel="noopener noreferrer">Instagram で見る ↗</a><button class="btn ghost" id="igKeep" type="button">アプリにのこす</button></div>
+  <button class="btn ghost igmemo" id="igMemo" type="button" hidden>このメモへ ›</button>
 </div>
 <div id="modal" role="dialog" aria-modal="true">
   <div class="card">
@@ -233,15 +234,15 @@
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.20.1', VERSION_DATE = '2026.11.28';
+const VERSION = '2.21.0', VERSION_DATE = '2026.11.28';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
-<script src="js/parts.js?v=93045da0bc"></script>
-<script src="js/records.js?v=104405a8c7"></script>
+<script src="js/parts.js?v=0d191d3f46"></script>
+<script src="js/records.js?v=873c3e71b8"></script>
 <script src="js/sync.js?v=066e547c90"></script>
 <script src="js/map.js?v=721468ab01"></script>
 <script src="js/memo.js?v=884b805266"></script>
-<script src="js/screens.js?v=3605609465"></script>
+<script src="js/screens.js?v=85b87ee6b7"></script>
 <script src="js/start.js?v=86e2528620"></script>
 </body>
 </html>
