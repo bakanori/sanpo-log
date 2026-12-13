@@ -197,6 +197,7 @@ const Thumbs = {
     if (!x) return null;
     if (/^data:image\//.test(x)) return x;
     if (this.memS.has(x)) return this.memS.get(x);
+    try { const v = await idbReq((await this.os()).get(x)); if (v && v.s) { this.memS.set(x, v.s); return v.s; } } catch (e) {}   // the small copy alone: a long list (写真) keeps only these in memory, not the sharp ones
     const d = await this.src(x); if (!d) return null;
     if (this.memS.has(x)) return this.memS.get(x);
     let s = d;
