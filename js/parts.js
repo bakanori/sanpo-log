@@ -88,17 +88,17 @@ function phMark(n) { const c = photoCount(n); if (!c) return null; const s = doc
 const capOf = n => [n.d ? n.d.slice(5).replace('-', '.') + (n.at ? ' ' + n.at : '') : '', n.k ? placeName(n.k) : '', n.t].filter(Boolean).join(' · ');
 // what the viewer shows for one memo: its own small photos first, then posts that open inside
 const notePics = n => n.by && n.by !== GR.me() ? (Array.isArray(n.pi) ? n.pi.map(p => gkey(n.by, p)) : []) : (n.im || []);   // someone else's: the photos they shared (v2.19.0)
-const noteItems = n => notePics(n).map(img => ({ img, cap: capOf(n), nid: n.id, by: n.by }))
-  .concat(noteLinks(n).filter(photoPost).map(u => ({ u, cap: capOf(n), nid: n.id, by: n.by })));
+const noteItems = n => notePics(n).map(img => ({ img, cap: capOf(n), nid: n.id, by: n.by, k: n.k }))
+  .concat(noteLinks(n).filter(photoPost).map(u => ({ u, cap: capOf(n), nid: n.id, by: n.by, k: n.k })));
 // a memo of mine (not someone else's in the group) that still has room for photos
 const keepNote = it => { const n = it && it.nid && Store.notes.get(it.nid); return n && (!it.by || it.by === GR.me()) && (n.im || []).length < 8 ? n : null; };
 const igItems = ns => ns.flatMap(noteItems);
 const IG = {
   list: [], i: 0, f: null, t: 0,
   on: () => $('#ig').classList.contains('open'),
-  open(list, i) {
+  open(list, i, go) {   // go: opened from 写真 (the album), so each photo offers 「このメモへ ›」
     if (!list.length) return;
-    this.list = list; this.i = i || 0;
+    this.list = list; this.i = i || 0; this.go = !!go;
     $('#ig').classList.add('open'); document.body.classList.add('ig-open');
     this.show();
   },
@@ -107,6 +107,7 @@ const IG = {
     $('#igN').textContent = many ? `${this.i + 1} / ${this.list.length}` : '';
     $('#igPrev').hidden = $('#igNext').hidden = !many;
     $('#igCap').textContent = it.cap || '';
+    $('#igMemo').hidden = !(this.go && it.k);
     this.clear();
     $('#igActs').hidden = !!it.img; $('#igKeep').hidden = !!it.img || !keepNote(it);
     if (it.img) {   // a photo kept in the app
@@ -140,7 +141,7 @@ const IG = {
       const ids = await saveThumbs(ds), cur = Store.notes.get(n.id); if (!cur) return;
       Store.putNote({ ...cur, im: [...(cur.im || []), ...ids].slice(0, 8) });
       if (this.on() && this.list[this.i] === it) {
-        this.list.splice(this.i, 0, ...ids.map(img => ({ img, cap: it.cap, nid: it.nid, by: it.by })));
+        this.list.splice(this.i, 0, ...ids.map(img => ({ img, cap: it.cap, nid: it.nid, by: it.by, k: it.k })));
         this.show();
       }
       toast('のこしました。次からは、この写真がすぐに出ます', 3200);
@@ -159,6 +160,10 @@ addEventListener('message', e => {
 });
 $('#igPrev').onclick = () => IG.step(-1);
 $('#igKeep').onclick = () => IG.keep();
+$('#igMemo').onclick = () => {   // from the album to the memo: its place opens and the memo is lit; ‹ comes back to the album
+  const it = IG.list[IG.i]; if (!it || !it.k) return;
+  closePanel('ig'); Pane.leave(); jumpTo(it.k, it.nid, it.by && it.by !== GR.me() ? it.by : null);
+};
 $('#igNext').onclick = () => IG.step(1);
 $('#ig').addEventListener('click', e => { if (e.target.id === 'ig') closePanel('ig'); });
 { let x0 = null, y0 = 0;   // swipe sideways (outside the photo itself) for the next one
