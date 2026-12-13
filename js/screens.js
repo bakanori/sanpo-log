@@ -219,9 +219,9 @@ function walkStat(d) {
 }
 function renderDrawer() {
   const body = $('#dBody'), q = $('#dFilter').value.trim();
-  ['list', 'walks', 'tags', 'group'].forEach(t => { const b = $('#t_' + t); b.classList.toggle('on', dTab === t); b.setAttribute('aria-selected', dTab === t ? 'true' : 'false'); });
+  ['list', 'walks', 'tags', 'group', 'photo'].forEach(t => { const b = $('#t_' + t); b.classList.toggle('on', dTab === t); b.setAttribute('aria-selected', dTab === t ? 'true' : 'false'); });
   tabBar();
-  $('#dFilter').placeholder = dTab === 'list' ? '名前で絞り込み' : dTab === 'walks' || dTab === 'group' ? '散歩・メモを検索' : 'タグを検索';
+  $('#dFilter').placeholder = dTab === 'list' ? '名前で絞り込み' : dTab === 'walks' || dTab === 'group' ? '散歩・メモを検索' : dTab === 'photo' ? '場所・メモを検索' : 'タグを検索';
   $('#dFilter').style.display = dTab === 'tags' && dTag ? 'none' : '';
   body.innerHTML = '';
   const frag = document.createDocumentFragment();
@@ -283,6 +283,8 @@ function renderDrawer() {
       b.onclick = () => openWalk(d);
       frag.appendChild(b);
     });
+  } else if (dTab === 'photo') {
+    albumInto(frag, q);
   } else if (dTab === 'group') {
     if (!GR.on() || !GX) empty('グループに入っていません。設定からグループを作るか、招待リンクを開いてください。');
     else {
@@ -382,6 +384,57 @@ function renderDrawer() {
   }
   body.appendChild(frag);
 }
+/* ---------- 写真 (v2.21.0): every photo as an album, newest day first. Press → big (‹ › through them all) → 「このメモへ ›」 ---------- */
+let albumHave = null, albumIO = null;   // the ids of photos kept on this device (others' group photos come from the cloud when seen)
+function albumLoad(b) {
+  const im = b.querySelector('img'), id = b.dataset.img; if (!im || !id) return;
+  const now = Thumbs.memS.get(id); if (now) { im.src = now; im.className = 'on'; return; }   // already here: no fade again
+  im.onload = () => im.classList.add('on');
+  Thumbs.small(id).then(s => {
+    if (s) { im.src = s; return; }
+    im.remove(); b.classList.add('lk'); b.insertAdjacentHTML('afterbegin', PIC_MARK);   // a group photo that could not be read now: the photo mark, not a grey hole
+  });
+}
+function albumInto(frag, q) {
+  if (!albumHave) { Thumbs.keys().then(ks => { albumHave = new Set(ks); if (dTab === 'photo') renderDrawer(); }); return; }
+  const me = GR.me(), theirs = GR.showing() && GX && GX.others ? [...GX.others.values()].flat() : [];
+  const ns = [...Store.notes.values(), ...theirs].filter(n => n.d && (!q || capOf(n).includes(q))).sort(newestFirst);
+  const days = new Map(); let away = 0;
+  for (const n of ns) {
+    const its = noteItems(n).filter(x => {   // a photo of mine that was put in on another device is not here: count it, don't show a hole
+      if (!x.img || x.img.startsWith('g_') || albumHave.has(x.img) || Thumbs.mem.has(x.img)) return true;
+      away++; return false;
+    });
+    if (!its.length) continue;
+    if (!days.has(n.d)) days.set(n.d, []);
+    days.get(n.d).push(...its);
+  }
+  const all = [...days.values()].flat();
+  if (!all.length) frag.appendChild(el2('div', 'empty', q ? `「${q}」の写真はありません` : 'まだ写真がありません。メモに写真を入れると、ここに日ごとに並びます'));
+  for (const [d, its] of days) {
+    const towns = [...new Set(its.map(x => x.k))].map(placeName), h = el2('div', 'aday');
+    h.append(el2('b', '', fmtDay(d)), el2('span', '', towns.slice(0, 2).join('・') + (towns.length > 2 ? ' ほか' : '')));
+    const g = el2('div', 'agrid');
+    for (const x of its) {
+      const b = el2('button', 'at'); b.type = 'button'; b.setAttribute('aria-label', '写真 ' + x.cap);
+      if (x.img) {
+        const im = new Image(), now = Thumbs.memS.get(x.img); im.alt = ''; b.appendChild(im);
+        if (now) { im.src = now; im.className = 'on'; } else b.dataset.img = x.img;   // drawn again after a sync: what is here shows at once
+      }
+      else { b.classList.add('lk'); b.innerHTML = PIC_MARK; }   // an Instagram / X post: the photo mark, as by a name
+      if (x.by && x.by !== me) { const i = document.createElement('i'); i.style.background = GR.color(x.by); b.appendChild(i); }
+      b.onclick = () => IG.open(all, all.indexOf(x), true);
+      g.appendChild(b);
+    }
+    frag.append(h, g);
+  }
+  if (away) frag.appendChild(el2('p', 'amiss', `ほか ${away} 枚は、べつの端末にあります（入れた端末で見られます）`));
+  setTimeout(() => {   // load only what comes into view (the cloud is read only for photos you scroll to)
+    const box = $('#dBody');
+    if (!albumIO && 'IntersectionObserver' in window) albumIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { albumIO.unobserve(e.target); albumLoad(e.target); } }), { root: box, rootMargin: '400px 0px' });
+    box.querySelectorAll('.at[data-img]').forEach(b => albumIO ? albumIO.observe(b) : albumLoad(b));
+  });
+}
 function jumpTo(k, id, by) {   // id: the memo to show when the place opens (it is lit for a moment)
   pendingNote = id ? { id, by: by || null } : null;
   pendingSel = k;
@@ -402,8 +455,9 @@ function showDrawer() {
   syncTools(); Pane.after('drawer');
 }
 
-['list', 'walks', 'tags', 'group'].forEach(t => $('#t_' + t).onclick = () => {
+['list', 'walks', 'tags', 'group', 'photo'].forEach(t => $('#t_' + t).onclick = () => {
   const moved = dTab !== t;
+  if (t === 'photo') albumHave = null;   // look again at which photos are on this device
   dTab = t; if (t !== 'tags') dTag = null; $('#dFilter').value = ''; renderDrawer(); syncTools();
   if (moved) { const b = $('#dBody'); b.classList.remove('swap'); void b.offsetWidth; b.classList.add('swap'); }   // the new list arrives softly
 });
