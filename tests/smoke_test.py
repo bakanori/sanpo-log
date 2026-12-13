@@ -202,7 +202,7 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     await m.wait_for_timeout(1200)
     await m.evaluate("() => { closePanel('sheet'); openDrawer('group'); }"); await m.wait_for_timeout(700)
     tabs = await m.evaluate("() => [...document.querySelectorAll('#drawer .tabs button')].filter(b => !b.hidden).map(b => b.textContent)")
-    check('group: ノート begins with あなたと (before 場所)', tabs == ['あなたと', '場所', '散歩', 'タグ'] and await m.evaluate("() => $('#t_group').classList.contains('on')"), tabs)
+    check('group: ノート begins with あなたと (before 場所)', tabs == ['あなたと', '場所', '散歩', 'タグ', '写真'] and await m.evaluate("() => $('#t_group').classList.contains('on')"), tabs)
     await m.evaluate("""() => { const M = window.__FBMOCK, id = 'ph' + Date.now();
       M.__write(`groups/${GR.gid}/notes/u2_${id}`, { id, k: D.towns['14204'][23].k, d: '2026-11-24', t: 'はなこの写真', ph: 2, tags: ['散歩部'], u: Date.now(), by: 'u2' }); }""")
     await m.wait_for_timeout(1200); await m.evaluate("() => renderDrawer()"); await m.wait_for_timeout(300)
@@ -232,6 +232,21 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
       const o = [u.length, !!b && b.getAttribute('aria-label'), !!b && /^data:image/.test(b.querySelector('img').src || ''), [...document.querySelectorAll('#sStat .wu')].some(x => x.textContent.includes('あなた'))];
       if (b) { b.click(); await new Promise(r => setTimeout(r, 700)); o.push(IG.on(), IG.list.length, IG.list.every(x => x.by === 'u2')); closePanel('ig', true); } return o; }""")
     check('group photos: by はなこ in ここを歩いた人, her photo, small; it opens hers (none by あなた)', r == [1, 'はなこの写真を見る（1枚）', True, False, True, 1, True], r)
+    # 写真 (v2.21.0): the album — every photo by day; press → big → 「このメモへ ›」 lights that memo
+    await m.evaluate("() => { Store.putNote({ id: 'away1', k: D.towns['14204'][26].k, d: today(), t: 'べつの端末で', im: ['tzznothere1'] }); closePanel('sheet'); closePanel('drawer'); openDrawer('photo'); }"); await m.wait_for_timeout(1500)
+    r = await m.evaluate("""() => { const ts = [...document.querySelectorAll('#dBody .agrid .at')], o = ts.find(b => b.querySelector('i'));
+      return [$('#t_photo').classList.contains('on'), ts.length >= 2, !!o, document.querySelectorAll('#dBody .aday').length >= 1, (document.querySelector('#dBody .amiss') || {}).textContent || '']; }""")
+    check('album: ノート → 写真 shows the photos by day (a member\'s with their dot); one only on another device is counted, not a hole', r == [True, True, True, True, 'ほか 1 枚は、べつの端末にあります（入れた端末で見られます）'], r)
+    r = await m.evaluate("""async () => { const o = [...document.querySelectorAll('#dBody .agrid .at')].find(b => b.querySelector('i')); o.click(); await new Promise(r => setTimeout(r, 700));
+      const a = [IG.on(), !$('#igMemo').hidden, $('#igCap').textContent.includes('はなこの海')]; $('#igMemo').click(); await new Promise(r => setTimeout(r, 900));
+      const e = document.querySelector('#sEntries .entry.lit'); return a.concat([IG.on(), $('#sheet').classList.contains('open') && S.sel && S.sel.key === D.towns['14204'][25].k, !!e && e.dataset.by === 'u2']); }""")
+    check('album: a photo opens big with 「このメモへ ›」, which opens its place and lights that memo', r == [True, True, True, False, True, True], r)
+    await m.evaluate("() => { Store.delNote('away1'); IG.open([{ img: 'tzznothere2', cap: 'x', k: D.towns['14204'][25].k }], 0); }"); r = await m.evaluate("() => { const h = $('#igMemo').hidden; closePanel('ig', true); return h; }")
+    check('album: from a memo (not the album) the viewer has no 「このメモへ」', r is True, r)
+    r = await m.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#4a7'; g.fillRect(0, 0, 800, 600);
+      const id = Thumbs.newId(); await Thumbs.put(id, c.toDataURL('image/jpeg', .9), false, c.toDataURL('image/jpeg', .3)); Thumbs.mem.delete(id); Thumbs.memS.delete(id);
+      const s = await Thumbs.small(id); return [!!s, Thumbs.memS.has(id), Thumbs.mem.has(id)]; }""")
+    check('album: a long list reads only the small copies (the sharp ones stay out of memory)', r == [True, True, False], r)
     await m.evaluate("() => Store.delNote('gp1')"); await m.wait_for_timeout(3500)
     r = await m.evaluate(f"() => {{ const M = window.__FBMOCK.__store; return [M.has('groups/' + GR.gid + '/pics/u1_{pid}'), M.has('groups/' + GR.gid + '/notes/u1_gp1')]; }}")
     check('group photos: a memo gone → its photo gone from the group too', r == [False, False], r)
