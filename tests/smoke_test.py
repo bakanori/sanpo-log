@@ -47,7 +47,8 @@ async def app(b, phone, base):
     await m.evaluate("() => jumpTo(D.towns['14204'].find(t => t.n === '小町二丁目').k)"); await m.wait_for_timeout(1500)
     await m.click('#fab'); await m.wait_for_timeout(500)
     w = await m.evaluate("() => [$('#sheet').classList.contains('writing'), $('#cWhen').textContent, $('#cWhere').textContent, [...document.querySelectorAll('#fTools .tl')].filter(b => b.offsetParent).map(b => b.textContent.replace(/ ▾/, '')), getComputedStyle($('#fab')).display]")
-    check(f'{tag}: ＋ on a town\'s page: いつ・どこ on top, 写真・寄ったところ・写真のリンク・道のり', w == [True, '今日', '小町二丁目', ['写真', '寄ったところ', '写真のリンク', '道のり'], 'none'], w)
+    tools = (['撮る'] if phone else []) + ['写真を選ぶ', '寄ったところ', '写真のリンク', '道のり']   # 撮る: a phone's camera (v2.22.0)
+    check(f'{tag}: ＋ on a town\'s page: いつ・どこ on top, ' + '・'.join(tools), w == [True, '今日', '小町二丁目', tools, 'none'], w)
     await m.fill('#fText', 'テストの散歩 #テスト'); await m.click('#fSave'); await m.wait_for_timeout(900)
     r = await m.evaluate("() => { const x = [...Store.notes.values()].find(n => n.t.startsWith('テストの散歩')); return x && [placeName(x.k), x.tags, document.querySelectorAll('#sEntries .entry').length, $('#sheet').classList.contains('writing'), $('#sheet').classList.contains('open')]; }")
     check(f'{tag}: a memo is kept in its town, with its tag; back on the page', bool(r) and r[0] == '小町二丁目' and 'テスト' in r[1] and r[2] >= 1 and not r[3] and r[4], r)
@@ -55,6 +56,8 @@ async def app(b, phone, base):
     await m.evaluate("() => document.querySelector('#sEntries .entry .ed').click()"); await m.wait_for_timeout(300)
     r = await m.evaluate("() => [...document.querySelectorAll('.edit .ftools .tl')].map(b => b.textContent.split('：')[0].replace(/ \\d+/, ''))")
     check(f'{tag}: なおす has the same chips as writing (写真 · 日付 · 場所)', r == ['写真 ▾', '日付', '場所'], r)
+    r = await m.evaluate("() => [...document.querySelectorAll('.edit .ePhotoBox .pbtns button')].map(b => b.textContent.trim())")
+    check(f'{tag}: なおす → 写真: 撮る · 写真を選ぶ · Instagram・X', r == ['撮る', '写真を選ぶ', 'Instagram・X のリンクを貼る'], r)
     await m.fill('.edit .eT', 'テストの散歩（なおした）'); await m.evaluate("() => document.querySelector('.edit .eS').click()"); await m.wait_for_timeout(500)
     check(f'{tag}: なおす changes the memo', await m.evaluate("() => [...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）')"))
     # けす: gone at once, もどす within 5 seconds
@@ -71,7 +74,21 @@ async def app(b, phone, base):
     check(f'{tag}: けす beside なおす, always there (no sliding); もどす', r[0] and r[1][-2:] == ['なおす', 'けす'] and r[2] == 0 and gone and await m.evaluate("() => [...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）')"), [r, gone])
     # an Instagram link pasted into the memo becomes a photo mark
     await m.evaluate("() => { plus(); const e = new Event('paste', { bubbles: true, cancelable: true }); e.clipboardData = { getData: () => 'https://www.instagram.com/p/TEST12345/' }; $('#fText').dispatchEvent(e); }"); await m.wait_for_timeout(400)
-    check(f'{tag}: a pasted Instagram link becomes a photo', await m.evaluate("() => parseLinks($('#fLinks').value).length === 1 && $('#fPick').textContent.includes('1')"))
+    check(f'{tag}: a pasted Instagram link becomes a photo', await m.evaluate("() => parseLinks($('#fLinks').value).length === 1 && $('#fLinkT').textContent === '写真のリンク 1'"))
+    # 撮る (v2.22.0): the camera at once (capture), one shot; it keeps its file → one line offers スマホのアルバムにも保存 (the phone's share screen)
+    r = await m.evaluate("""async () => {
+      const real = HTMLInputElement.prototype.click, catchFile = fn => { let g = null; HTMLInputElement.prototype.click = function () { if (this.type === 'file') g = this; else real.call(this); }; fn(); HTMLInputElement.prototype.click = real; return g; };
+      const got = catchFile(() => $('#fCam').click()), a = [!!got && got.getAttribute('capture') === 'environment', !!got && !got.multiple];
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 900; c.getContext('2d').fillRect(0, 0, 1200, 900);
+      const f = new File([await new Promise(r => c.toBlob(r, 'image/jpeg', .9))], 'image.jpg', { type: 'image/jpeg' }), dt = new DataTransfer(); dt.items.add(f);
+      got.files = dt.files; got.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 1500));
+      let shared = null; navigator.canShare = () => true; navigator.share = async o => { shared = o; };
+      const note = $('#fCamNote'); a.push(formThumbs.length, !!note && note.textContent.includes('アプリの中だけ'));
+      if (note) note.querySelector('button').click(); await new Promise(r => setTimeout(r, 200));
+      a.push(!!shared && shared.files.length === 1 && shared.files[0].size === f.size);
+      const pick = catchFile(() => $('#fPick').click()); a.push(!!pick && !pick.hasAttribute('capture') && pick.multiple);
+      formThumbs = []; paintFormThumbs(); a.push(!$('#fCamNote')); return a; }""")
+    check(f'{tag}: 撮る opens the camera at once (one shot); the shot is in, with スマホのアルバムにも保存 (its whole file, by the share screen); 写真を選ぶ opens the photos', r == [True, True, 1, True, True, True, True], r)
     # a shop: the address finds the town
     r = await m.evaluate("async () => { const p = parseShop('喫茶テスト\\n日本、〒248-0006 神奈川県鎌倉市小町２丁目１０−１１\\nhttps://maps.app.goo.gl/test'); const k = await addrKey(p.a); return [p.n, p.u, k && placeName(k.key)]; }")
     check(f'{tag}: a copied shop finds its town', r == ['喫茶テスト', 'https://maps.app.goo.gl/test', '小町二丁目'], r)
@@ -127,7 +144,7 @@ async def app(b, phone, base):
     await m.evaluate("() => document.querySelector('#fWhereBox .shpaste').click()"); await m.wait_for_timeout(1800)
     await m.click('#fSave'); await m.wait_for_timeout(1500)
     r2 = await m.evaluate("() => [$('#sheet').classList.contains('writing'), $('#wsheet').classList.contains('open'), [...Store.notes.values()].some(n => n.t === '喫茶ひなた' && n.d === today() && placeName(n.k) === '小町二丁目' && n.s), !!document.querySelector('#wBody .shop')]")
-    check(f'{tag}: ＋ on a day\'s page: いつ is the day, 写真をまとめて; 寄ったところ → のこす → back on the day with it', r0 == [True, True] and r[0] and r[1] == '今日' and r[2] == ['写真をまとめて', '寄ったところ', '写真のリンク', '道のり'] and r2 == [False, True, True, True], [r0, r, r2])
+    check(f'{tag}: ＋ on a day\'s page: いつ is the day, 写真をまとめて; 寄ったところ → のこす → back on the day with it', r0 == [True, True] and r[0] and r[1] == '今日' and [re.sub(r' \d+$', '', x) for x in r[2]] == ['写真をまとめて', '寄ったところ', '写真のリンク', '道のり'] and r2 == [False, True, True, True], [r0, r, r2])
     await m.evaluate("() => closePanel('wsheet', true)"); await m.wait_for_timeout(300)
     # ⌂ (v2.14.0): back to the Japan map from the map's own buttons; the top row only shows, 設定 is its one framed button
     await m.evaluate("() => ['ig', 'modal', 'sheet', 'wsheet', 'drawer'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true))")
