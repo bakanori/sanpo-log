@@ -158,11 +158,12 @@ function paintLinks(fresh) {
   });
   row.hidden = !ls.length; paintPick();
 }
-function paintPick() {   // 写真 ▾ → 写真 2 ▾ once something is on
-  const b = $('#fPick'); if (!b) return;
-  const n = (typeof formThumbs === 'undefined' ? 0 : formThumbs.length) + parseLinks($('#fLinks').value).length, open = $('#fPhotoBox').classList.contains('open');
-  b.textContent = '写真' + (n ? ' ' + n : '') + ' ▾';
-  b.setAttribute('aria-expanded', open ? 'true' : 'false'); b.classList.toggle('on', n > 0);
+function paintPick() {   // 写真を選ぶ is on once photos are in; 写真のリンク says how many links (v2.22.0)
+  const b = $('#fPick'), l = $('#fLinkT'); if (!b || !l) return;
+  const n = typeof formThumbs === 'undefined' ? 0 : formThumbs.length, nl = parseLinks($('#fLinks').value).length;
+  b.classList.toggle('on', n > 0);
+  l.textContent = '写真のリンク' + (nl ? ' ' + nl : ''); l.classList.toggle('on', nl > 0);
+  l.setAttribute('aria-expanded', $('#fPhotoBox').classList.contains('open') ? 'true' : 'false');
 }
 
 const fTags = tagInput($('#fTags'), []);
@@ -394,12 +395,16 @@ function addPhotoUI(node, n) {
       box.appendChild(inp); box.appendChild(ok); inp.focus();
     }
   });
-  const pick = mkBtn('スマホの写真を選ぶ', 'pgo', () => pickPhotos(8 - ((Store.notes.get(n.id) || n).im || []).length, async ds => {
+  const add = async ds => {
     const ids = await saveThumbs(ds), cur = Store.notes.get(n.id) || n;
     Store.putNote({ ...cur, im: [...(cur.im || []), ...ids].slice(0, 8) });
-    toast('写真をのこしました');
-  }));
-  box.append(pick, paste);
+    const shot = ds.filter(o => o.file).map(o => o.file);   // a shot: the list is drawn again, so the offer rides on the toast
+    shot.length ? toast('アプリにだけ、入りました', 9000, ['アルバムにも保存', () => saveToAlbum(shot)]) : toast('写真をのこしました');
+  };
+  const left = () => 8 - ((Store.notes.get(n.id) || n).im || []).length;
+  const cam = mkBtn('撮る', 'pgo cam sp-only', () => left() > 0 ? pickPhotos(1, add, true) : toast('写真は8枚までです')); cam.insertAdjacentHTML('afterbegin', CAM_MARK);
+  const pick = mkBtn('写真を選ぶ', 'pgo', () => left() > 0 ? pickPhotos(left(), add) : toast('写真は8枚までです'));
+  box.append(cam, pick, paste);
   node.appendChild(box);
 }
 function otherEntry(n, opt) {   // someone else's memo in the group: read only, no GPS
@@ -447,7 +452,7 @@ function editEntry(node, n) {   // なおす: the same order and words as writin
   editing = n.id;
   node.innerHTML = `<div class="edit ew">
     <div class="ftools"><button type="button" class="tl ePick" aria-expanded="false"></button><button type="button" class="tl eWhen" aria-expanded="false"></button><button type="button" class="tl where eWhere" aria-expanded="false"></button></div>
-    <div class="ebox ePhotoBox"><span class="lab">写真</span><div class="eI"></div><div class="eL"></div><div class="pbtns"><button type="button" class="pgo ePhone">スマホの写真を選ぶ</button><button type="button" class="pgo eIg">Instagram・X のリンクを貼る</button></div><div class="shin eIgIn" hidden><input type="url" placeholder="ここに貼り付け（長押し →「ペースト」）"></div></div>
+    <div class="ebox ePhotoBox"><span class="lab">写真</span><div class="eI"></div><div class="eL"></div><div class="pbtns"><button type="button" class="pgo cam sp-only eCam">${CAM_MARK}撮る</button><button type="button" class="pgo ePhone">写真を選ぶ</button><button type="button" class="pgo eIg">Instagram・X のリンクを貼る</button></div><div class="shin eIgIn" hidden><input type="url" placeholder="ここに貼り付け（長押し →「ペースト」）"></div></div>
     <div class="ebox eWhenBox"><div class="erow"><div><label>日付</label><input type="date" class="eD"></div><div><label>時刻</label><input type="time" class="eA"></div></div></div>
     <div class="ebox eWhereBox"><div class="scope eK"></div><div class="eShop"></div></div>
     <label>ひとこと</label><textarea class="eT" rows="2"></textarea>
@@ -524,7 +529,12 @@ function editEntry(node, n) {   // なおす: the same order and words as writin
     if (!im.length) return;
     const st = thumbStrip({ im }, id => { im = im.filter(v => v !== id); gone.push(id); paintIm(); paintChips(); }); st.classList.add('edit'); box.appendChild(st);
   };
-  q('.ePhone').onclick = () => { if (im.length >= 8) return toast('写真は8枚までです'); pickPhotos(8 - im.length, async ds => { im = im.concat(await saveThumbs(ds)).slice(0, 8); paintIm(); paintChips(); }); };
+  const addE = async ds => {
+    im = im.concat(await saveThumbs(ds)).slice(0, 8); paintIm(); paintChips();
+    const shot = ds.filter(o => o.file).map(o => o.file); if (shot.length) q('.ePhotoBox').appendChild(camNote(shot));
+  };
+  q('.eCam').onclick = () => { if (im.length >= 8) return toast('写真は8枚までです'); pickPhotos(1, addE, true); };
+  q('.ePhone').onclick = () => { if (im.length >= 8) return toast('写真は8枚までです'); pickPhotos(8 - im.length, addE); };
   paintIm(); paintLinksE(); paintChips();
   q('.eDel').onclick = () => delNoteUndo(n);
   const save = () => {
@@ -744,10 +754,15 @@ let formThumbs = [];
 function paintFormThumbs() {
   const box = $('#fThumbs'); box.innerHTML = '';
   formThumbs.forEach((o, i) => box.appendChild(thumbStrip({ imd: [o.s || o] }, () => { formThumbs.splice(i, 1); paintFormThumbs(); }).firstChild));
+  const old = $('#fCamNote'); if (old) old.remove();
+  const shot = formThumbs.filter(o => o.file).map(o => o.file);
+  if (shot.length) { const p = camNote(shot); p.id = 'fCamNote'; box.after(p); }
   paintPick();
 }
-$('#fPick').onclick = () => { $('#fPhotoBox').classList.toggle('open'); $('#fWhereBox').classList.remove('open'); $('#fIgIn').hidden = true; paintPick(); paintWhere(); };
-$('#fPhone').onclick = () => pickPhotos(6 - formThumbs.length, ds => { formThumbs = formThumbs.concat(ds).slice(0, 6); paintFormThumbs(); $('#fPhotoBox').classList.remove('open'); paintPick(); });
+// 撮る (v2.22.0): the camera at once; 写真を選ぶ: the phone's photos at once (no box between)
+const addFormPhotos = ds => { formThumbs = formThumbs.concat(ds).slice(0, 6); paintFormThumbs(); };
+$('#fCam').onclick = () => { if (formThumbs.length >= 6) return toast('写真は6枚までです'); pickPhotos(1, addFormPhotos, true); };
+$('#fPick').onclick = () => { if (formThumbs.length >= 6) return toast('写真は6枚までです'); pickPhotos(6 - formThumbs.length, addFormPhotos); };
 // Instagram・X: copy the post's link there, come back, one tap
 function addPhotoLinks(txt) {
   const ls = parseLinks(txt);
