@@ -89,6 +89,27 @@ async def app(b, phone, base):
       const pick = catchFile(() => $('#fPick').click()); a.push(!!pick && !pick.hasAttribute('capture') && pick.multiple);
       formThumbs = []; paintFormThumbs(); a.push(!$('#fCamNote')); return a; }""")
     check(f'{tag}: 撮る opens the camera at once (one shot); the shot is in, with スマホのアルバムにも保存 (its whole file, by the share screen); 写真を選ぶ opens the photos', r == [True, True, 1, True, True, True, True], r)
+    # 近くの場所 (v2.23.0): 寄ったところ opens only that, with the places near the memo (OpenStreetMap via Photon) and my own from before; one press puts it on
+    r = await m.evaluate("""async () => {
+      const k = D.towns['14204'].find(t => t.n === '小町二丁目').k, P = [35.3215, 139.5520], F = (n, key, v, a, b) => ({ geometry: { coordinates: [P[1] + b, P[0] + a] }, properties: { name: n, osm_key: key, osm_value: v } });
+      const FIX = { features: [F('カフェ小町', 'amenity', 'cafe', .0003, .0002), F('駐車場A', 'amenity', 'parking', .0001, .0001), F('鎌倉駅', 'building', 'train_station', .0006, .0004), F('鎌倉', 'railway', 'station', .0006, .0005),
+        F('道', 'highway', 'footway', .0001, 0), F('和菓子屋', 'shop', 'confectionery', -.0004, .0001), F('遠くの寺', 'amenity', 'place_of_worship', .01, .01)] };
+      const real = window.fetch; let calls = 0;
+      window.fetch = async (u, o) => String(u).includes('photon.komoot.io') ? (calls++, new Response(JSON.stringify(FIX), { headers: { 'Content-Type': 'application/json' } })) : real(u, o);
+      Store.putNote({ id: 'nearb', k, d: '2026-11-01', at: '10:00', t: '前の店', s: { n: '前の店' }, loc: [P[0] + .0002, P[1] + .0003, 8] });
+      setFormLoc([P[0], P[1], 10]); $('#fShopT').click(); await new Promise(r => setTimeout(r, 700));
+      const box = $('#fWhereBox'), groups = () => [...box.querySelectorAll('.ng')].map(g => [g.querySelector('.nk').textContent, [...g.querySelectorAll('.np')].map(b => b.firstChild.textContent)]);
+      const a = [box.classList.contains('shoponly'), getComputedStyle($('#fScope')).display === 'none', groups()];
+      [...box.querySelectorAll('.np')].find(b => b.firstChild.textContent === '和菓子屋').click(); await new Promise(r => setTimeout(r, 900));
+      a.push([formShop && formShop.n, !!formShop && /google\.com\/maps\/search/.test(formShop.u), !!formLoc && Math.abs(formLoc[0] - (P[0] - .0004)) < .00001]);
+      box.querySelector('.shx').click(); await new Promise(r => setTimeout(r, 600));
+      a.push(box.querySelectorAll('.np').length, calls);
+      window.fetch = async (u, o) => String(u).includes('photon.komoot.io') ? Promise.reject(new TypeError('offline')) : real(u, o);
+      setFormLoc([P[0] + .003, P[1] + .003, 10]); box.classList.remove('open'); $('#fShopT').click(); await new Promise(r => setTimeout(r, 700));
+      a.push(groups().map(g => g[0]));
+      window.fetch = real; Store.delNote('nearb'); setFormLoc(null); $('#fText').value = ''; paintWbar(); box.classList.remove('open', 'shoponly'); return a; }""")
+    ok = r[:2] == [True, True] and r[2] == [['前に寄ったところ', ['前の店']], ['近くの場所', ['カフェ小町', '和菓子屋', '鎌倉駅']]] and r[3] == ['和菓子屋', True, True] and r[4] == 4 and r[5] == 1 and r[6] == ['前に寄ったところ']
+    check(f'{tag}: 寄ったところ → only that; the places near (nearest first, no parking / paths, one station), mine from before; one press puts it on; はずす brings them back; no signal: only mine from before', ok, r)
     # a shop: the address finds the town
     r = await m.evaluate("async () => { const p = parseShop('喫茶テスト\\n日本、〒248-0006 神奈川県鎌倉市小町２丁目１０−１１\\nhttps://maps.app.goo.gl/test'); const k = await addrKey(p.a); return [p.n, p.u, k && placeName(k.key)]; }")
     check(f'{tag}: a copied shop finds its town', r == ['喫茶テスト', 'https://maps.app.goo.gl/test', '小町二丁目'], r)
