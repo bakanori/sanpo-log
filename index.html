@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=030a6c28c6">
+<link rel="stylesheet" href="css/app.css?v=25796d6447">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -95,8 +95,8 @@
     <button type="button" id="fOpen" class="wbar"><i>＋</i><span>ここに、ひとこと</span></button>
     <button type="button" id="fFold" aria-label="たたんで、メモを読む"><svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 1.5 8 6.5l6-5"/></svg></button>
     <div class="compose"><textarea id="fText" rows="2" placeholder="ひとこと（#タグも書けます）"></textarea><button class="btn" id="fSave" type="submit">のこす</button></div>
-    <div class="ftools" id="fTools"><button type="button" class="tl" id="fPick" aria-expanded="false">写真 ▾</button><button type="button" class="tl sp-only" id="fWhen" aria-label="日付と時刻を選ぶ">日付：今日</button><button type="button" class="tl where" id="fWhere" aria-expanded="false"></button><button type="button" class="tl cm" id="fBulkT">写真をまとめて</button><button type="button" class="tl cm" id="fShopT">寄ったところ</button><button type="button" class="tl cm" id="fLinkT">写真のリンク</button><button type="button" class="tl cm" id="fGpxT">道のり</button></div>
-    <div id="fPhotoBox"><span class="lab">写真</span><div class="pbtns"><button type="button" class="pgo" id="fPhone">スマホの写真を選ぶ</button><button type="button" class="pgo" id="fIgPaste">Instagram・X のリンクを貼る</button></div><div class="shin" id="fIgIn" hidden><input type="text" placeholder="ここに貼り付け（長押し →「ペースト」）" autocomplete="off"></div><p class="phint">Instagram は、投稿の「…」→「リンクをコピー」してから押してください。<button type="button" id="fIgOpen">Instagramを開く ↗</button></p></div>
+    <div class="ftools" id="fTools"><button type="button" class="tl cam sp-only" id="fCam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg><span>撮る</span></button><button type="button" class="tl" id="fPick">写真を選ぶ</button><button type="button" class="tl sp-only" id="fWhen" aria-label="日付と時刻を選ぶ">日付：今日</button><button type="button" class="tl where" id="fWhere" aria-expanded="false"></button><button type="button" class="tl cm" id="fBulkT">写真をまとめて</button><button type="button" class="tl cm" id="fShopT">寄ったところ</button><button type="button" class="tl cm" id="fLinkT" aria-expanded="false">写真のリンク</button><button type="button" class="tl cm" id="fGpxT">道のり</button></div>
+    <div id="fPhotoBox"><span class="lab">写真のリンク</span><div class="pbtns"><button type="button" class="pgo" id="fIgPaste">Instagram・X のリンクを貼る</button></div><div class="shin" id="fIgIn" hidden><input type="text" placeholder="ここに貼り付け（長押し →「ペースト」）" autocomplete="off"></div><p class="phint">Instagram は、投稿の「…」→「リンクをコピー」してから押してください。<button type="button" id="fIgOpen">Instagramを開く ↗</button></p></div>
     <div id="fWhereBox"><div class="scope" id="fScope"></div><p class="chint">ほかの町にするときは、地図で町を押してください</p><button type="button" class="loc sp-only" id="fLoc">いまの位置も付ける</button></div>
     <div class="row when" id="fWhenRow"><input type="date" id="fDate" required aria-label="日付"><input type="time" id="fTime" aria-label="時刻（空なら今の時刻）" title="空のままなら、今の時刻"><span class="kbd pc-only">⌘/CTRL + ENTER</span></div>
     <textarea id="fDetail" class="pc-only" placeholder="くわしく（道順、見つけたもの、天気、寄ったお店、気づいたこと…）"></textarea>
@@ -234,14 +234,14 @@
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.21.0', VERSION_DATE = '2026.11.28';
+const VERSION = '2.22.0', VERSION_DATE = '2026.11.28';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
 <script src="js/parts.js?v=0d191d3f46"></script>
-<script src="js/records.js?v=873c3e71b8"></script>
+<script src="js/records.js?v=2b6c09d512"></script>
 <script src="js/sync.js?v=066e547c90"></script>
 <script src="js/map.js?v=721468ab01"></script>
-<script src="js/memo.js?v=884b805266"></script>
+<script src="js/memo.js?v=92b1e74169"></script>
 <script src="js/screens.js?v=85b87ee6b7"></script>
 <script src="js/start.js?v=86e2528620"></script>
 </body>
