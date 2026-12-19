@@ -145,7 +145,7 @@ function paintWhere() {   // 場所：稲村ガ崎四丁目 ▾ — where this m
   b.classList.toggle('on', !!formShop);
   b.setAttribute('aria-expanded', $('#fWhereBox').classList.contains('open') ? 'true' : 'false');
 }
-$('#fWhere').onclick = () => { $('#fWhereBox').classList.toggle('open'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); };   // one box at a time
+$('#fWhere').onclick = () => { const b = $('#fWhereBox'); b.classList.remove('shoponly'); b.classList.toggle('open'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); if (b.classList.contains('open')) fShop.near(); };   // one box at a time
 // the photos on this memo: each as the same mark a memo shows (写真 ▸ IG), with × to take it off
 function paintLinks(fresh) {
   const row = $('#fLinksRow'), ls = parseLinks($('#fLinks').value);
@@ -507,7 +507,7 @@ function editEntry(node, n) {   // なおす: the same order and words as writin
   };
   q('.eIgIn input').addEventListener('input', e => { if ((e.target.value.match(URL_RE) || []).length) addLinks(e.target.value); });
   const sf = shopField({
-    name: () => firstLine(q('.eT').value), k: () => k, ctx: () => ({ kind: 'note', id: n.id }),
+    name: () => firstLine(q('.eT').value), k: () => k, ctx: () => ({ kind: 'note', id: n.id }), loc: () => eloc,
     onShop: async p => {
       if (!p) { if (shop && shop.ll && eloc && eloc[0] === shop.ll[0]) eloc = null; shop = null; sf.show(null); return; }
       const res = await resolveShop(p), name = p.n || '寄ったところ';
@@ -523,6 +523,7 @@ function editEntry(node, n) {   // なおす: the same order and words as writin
     }
   });
   q('.eShop').appendChild(sf.el); sf.show(shop, k);
+  q('.eWhere').addEventListener('click', () => { if (q('.eWhereBox').classList.contains('open')) sf.near(); });   // 近くの場所, from the memo's own position
   q('.eT').addEventListener('input', () => sf.fill());
   const paintIm = () => {
     const box = q('.eI'); box.innerHTML = '';
@@ -669,7 +670,7 @@ $('#cX').onclick = () => {   // close: back to where you were
 };
 $('#cWhenCh').onclick = () => $('#fWhen').onclick();   // the date row comes out (and goes away again)
 $('#cWhereCh').onclick = () => $('#fWhere').onclick();
-$('#fShopT').onclick = () => { $('#fWhereBox').classList.add('open'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); setTimeout(() => fShop.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };
+$('#fShopT').onclick = () => { $('#fWhereBox').classList.add('open', 'shoponly'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); fShop.near(); setTimeout(() => fShop.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };   // 寄ったところ: only that (the town is under どこ 変える)
 $('#fLinkT').onclick = () => { $('#fPhotoBox').classList.add('open'); $('#fWhereBox').classList.remove('open'); paintWhere(); paintPick(); $('#fIgPaste').click(); };
 $('#fGpxT').onclick = () => pickGPX();
 $('#fBulkT').onclick = () => { const d = composeDay || today(); pickBulk(() => openWalk(d)); };
@@ -1019,7 +1020,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 // one field, used in the memo form, in なおす, after a walk, and in 「＋ 寄ったところ」
 function shopField(o) {
   const box = document.createElement('div'); box.className = 'shopf';
-  box.innerHTML = '<span class="lab">寄ったところ</span><div class="shq"><input class="shn" type="text" maxlength="60" placeholder="お店・公園・駅など" autocomplete="off" enterkeyhint="search"><button type="button" class="shgo">Googleマップで探す</button></div>' +
+  box.innerHTML = '<span class="lab">寄ったところ</span><div class="near" hidden></div><span class="nalt" hidden>ないときは、名前で探す</span><div class="shq"><input class="shn" type="text" maxlength="60" placeholder="お店・公園・駅など" autocomplete="off" enterkeyhint="search"><button type="button" class="shgo">Googleマップで探す</button></div>' +
     '<button type="button" class="shpaste">コピーした場所を、付ける</button><div class="shin" hidden><input type="text" placeholder="ここに貼り付け（長押し →「ペースト」）" autocomplete="off"></div><div class="shv"></div>';
   const q = c => box.querySelector(c), inp = q('.shn');
   if (o.init) inp.value = o.init;
@@ -1052,15 +1053,85 @@ function shopField(o) {
     const t = e.clipboardData && e.clipboardData.getData('text');
     if (t && (t.match(URL_RE) || []).some(mapUrl)) { e.preventDefault(); take(t); }
   });
+  // 近くの場所 (v2.23.0): where the memo is, the places near it — press one and it is on. No typing, no trip to the map app
+  let nearOn = false, nearSeq = 0, nearPos = null;   // nearPos: where the places were looked for (a place taken, then はずす: the same places again)
+  const near = async () => {
+    nearOn = true; const seq = ++nearSeq, box2 = q('.near'), alt = q('.nalt');
+    const pos = (o.loc && o.loc()) || nearPos; if (pos) nearPos = pos;
+    box2.innerHTML = ''; box2.hidden = true; alt.hidden = true;
+    if (box.classList.contains('has')) return;
+    if (!pos) {   // no position yet: one press finds it (a phone), then the places
+      if (o.here) { box2.appendChild(mkBtn('いまの位置で、近くの場所を出す', 'nhere sp-only', async () => { if (await o.here()) near(); })); box2.hidden = false; }
+      return;
+    }
+    const pick = p => o.onShop(p);
+    const before = shopsBefore(pos);
+    if (before.length) box2.appendChild(nearGroup('前に寄ったところ', before, pick));
+    const g = nearGroup('近くの場所', [], pick); g.classList.add('wait'); g.querySelector('.nc').textContent = 'さがしています…'; box2.appendChild(g);
+    box2.hidden = false; alt.hidden = false;
+    const ps = await nearPlaces(pos, o.k ? o.k() : null);
+    if (seq !== nearSeq) return;
+    if (ps.length) g.replaceWith(nearGroup('近くの場所', ps, pick, '場所の名前：© OpenStreetMap'));
+    else g.remove();
+    if (!box2.children.length) { box2.hidden = true; alt.hidden = true; }
+  };
   const show = (s, k) => {
     const v = q('.shv'); v.innerHTML = ''; box.classList.toggle('has', !!s);
-    if (!s) { fill(); return; }
+    if (!s) { fill(); if (nearOn) near(); return; }
     v.appendChild(shopChip(s, k, 'new'));
     v.appendChild(mkBtn('はずす', 'shx', () => o.onShop(null), 'これを、メモからはずす'));
   };
   fill();
   const clear = () => { inp.value = ''; q('.shin').hidden = true; q('.shpaste').classList.remove('ready'); fill(); };
-  return { el: box, show, fill, take, clear, name: v => { inp.value = v || ''; } };
+  return { el: box, show, fill, take, clear, near, name: v => { inp.value = v || ''; } };
+}
+const distM = (a, b) => Math.round(Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 111000 * Math.cos(a[0] * Math.PI / 180)));
+function nearGroup(title, items, pick, credit) {
+  const g = document.createElement('div'); g.className = 'ng';
+  g.innerHTML = '<span class="nk"></span><div class="nc"></div>'; g.querySelector('.nk').textContent = title;
+  for (const it of items) {
+    const b = mkBtn(it.n, 'np', () => pick(it.p)); b.title = it.n + ' を付ける';
+    if (it.d != null) { const sm = document.createElement('small'); sm.textContent = it.d + 'm'; b.appendChild(sm); }
+    g.querySelector('.nc').appendChild(b);
+  }
+  if (credit) { const c = document.createElement('span'); c.className = 'ncr'; c.textContent = credit; g.appendChild(c); }
+  return g;
+}
+function shopsBefore(pos) {   // my own 寄ったところ, near here: local, so it works without a signal
+  const best = new Map();
+  for (const n of Store.notes.values()) {
+    if (!n.s || !n.s.n || !Array.isArray(n.loc)) continue;
+    const d = distM(pos, n.loc); if (d > 400) continue;
+    const was = best.get(n.s.n); if (!was || d < was.d) best.set(n.s.n, { n: n.s.n, d, p: { ...n.s, ll: [n.loc[0], n.loc[1]] } });
+  }
+  return [...best.values()].sort((a, b) => a.d - b.d).slice(0, 4);
+}
+// the places themselves: OpenStreetMap's names, through Photon (free, no key). Only the position is sent, and only when 寄ったところ opens
+const NEAR_KEEP = /^(amenity|shop|tourism|leisure|historic|railway|craft|building)$/;
+const NEAR_SKIP = /^(parking|parking_entrance|parking_space|bicycle_parking|motorcycle_parking|footway|platform|stop|stop_position|bus_stop|toilets|waste_basket|waste_disposal|bench|vending_machine|atm|charging_station|recycling|telephone|post_box|drinking_water|shelter|information|artwork|fire_hydrant|clock|smoking_area|taxi|car_rental|bicycle_rental|grave_yard|yes|house|residential|apartments|construction|level_crossing|crossing|switch|signal|buffer_stop|rail|subway_entrance|entrance)$/;
+const nearCache = new Map();
+async function nearPlaces(pos, k) {
+  const key = pos[0].toFixed(4) + ',' + pos[1].toFixed(4);
+  if (nearCache.has(key)) return nearCache.get(key);
+  let fs = [];
+  try {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${pos[0].toFixed(5)}&lon=${pos[1].toFixed(5)}&limit=30&radius=0.3&lang=default`, { signal: ac.signal });
+    clearTimeout(t); if (!r.ok) return [];
+    fs = (await r.json()).features || [];
+  } catch (e) { return []; }
+  const best = new Map();
+  for (const f of fs) {
+    const pr = f.properties || {}, c = f.geometry && f.geometry.coordinates, name = String(pr.name || '').trim();
+    if (!name || !c || !NEAR_KEEP.test(pr.osm_key || '') || NEAR_SKIP.test(pr.osm_value || '')) continue;
+    if (pr.osm_key === 'building' && pr.osm_value !== 'train_station') continue;
+    const ll = [+(+c[1]).toFixed(6), +(+c[0]).toFixed(6)], d = distM(pos, ll); if (d > 300) continue;
+    const was = best.get(name); if (was && was.d <= d) continue;
+    best.set(name, { n: name.slice(0, 60), d, p: { n: name.slice(0, 60), a: '', u: shopSearch(shopQuery(name, k)), ll } });
+  }
+  for (const nm of [...best.keys()]) if (best.has(nm + '駅')) best.delete(nm);   // 両国 (the station) beside 両国駅: one
+  const out = [...best.values()].sort((a, b) => a.d - b.d).slice(0, 8);
+  nearCache.set(key, out); return out;
 }
 // the memo form: 場所 ▾ → 寄ったところ
 function dropPin(loc, key) {
@@ -1078,6 +1149,8 @@ function setFormShop(s, k) {
 }
 const fShop = shopField({
   name: () => firstLine($('#fText').value),
+  loc: () => formLoc,
+  here: async () => { try { const p = await getPos(); setFormLoc([+p.lat.toFixed(5), +p.lng.toFixed(5), Math.round(p.acc)]); return true; } catch (e) { geoErr(e, () => {}); return false; } },
   k: () => formKey || (S.sel && S.sel.key) || null,
   ctx: () => ({ kind: 'form', sel: S.sel && S.sel.key, text: $('#fText').value, detail: $('#fDetail').value, date: $('#fDate').value, time: $('#fTime').value, when: $('#fWhenRow').classList.contains('open') }),
   onShop: p => p ? attachToForm(p) : setFormShop(null)
