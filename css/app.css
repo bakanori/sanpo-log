@@ -193,6 +193,12 @@ body.sp #fWhenRow.open{display:flex}
 .ftools{display:flex;gap:6px;align-items:center;margin-bottom:8px;min-width:0}
 .ftools .tl{flex:none;min-height:34px;padding:0 13px;border:1px solid var(--hair);border-radius:999px;font-size:12px;color:#555;background:#fff;white-space:nowrap;transition:border-color var(--ui),color var(--ui)}
 .ftools .tl.on,.ftools .tl[aria-expanded=true]{border-color:var(--ink);color:var(--ink)}
+/* 撮る (v2.22.0): the camera, first and the one drawn in ink */
+.ftools .tl.cam{display:inline-flex;align-items:center;gap:6px;border-color:var(--ink);color:var(--ink);font-weight:600}
+.cam svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.pgo.cam{display:inline-flex;align-items:center;gap:6px;border-color:var(--ink);color:var(--ink);font-weight:600}
+.camnote{margin:4px 0 10px;font-size:11px;line-height:1.7;color:var(--mute)}
+.camnote button{display:inline-block;min-height:32px;border:0;background:none;padding:0 2px;font:inherit;font-size:12px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ftools .where{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #fWhereBox,#fPhotoBox{display:none;margin:0 0 8px;padding:10px 12px;border:1px solid var(--hair);border-radius:12px;background:#fafaf7}
 #fWhereBox.open,#fPhotoBox.open{display:block;animation:boxIn var(--t-switch) var(--ease-out) both}   /* the same small box for 写真 and 場所 */
@@ -291,7 +297,7 @@ body.sp:is(.sheet-open,.wsheet-open,.drawer-open) .pbody{padding-bottom:calc(96p
 #sheet.writing #fWhen,#sheet.writing #fWhere{display:none!important}
 .ftools .tl.cm{display:none}
 #sheet.writing .ftools .tl.cm{display:inline-block}
-#sheet.writing #fBulkT,body.composing-day #sheet.writing #fPick{display:none}
+#sheet.writing #fBulkT,body.composing-day #sheet.writing #fPick,body.composing-day #sheet.writing #fCam{display:none}
 body.composing-day #sheet.writing #fBulkT{display:inline-block}
 #fWhereBox .chint{display:none}
 #sheet.writing #fWhereBox .chint{display:block;margin:8px 0 0;font-size:11px;color:var(--mute);line-height:1.6}
