@@ -267,15 +267,32 @@ async function makeThumb(file) {
   catch (e) { src = await loadImg(URL.createObjectURL(file)); }
   return { d: drawJpeg(src, 800, 160000), s: drawJpeg(src, 240, 15000) };
 }
+/* 撮る (v2.22.0): a photo taken in the app does not go to the phone's 写真 app (an iPhone rule), and the app keeps a smaller copy.
+   So right after a shot, one line offers to keep it there too, at full size, through the phone's own share screen (→ 画像を保存) */
+const CAM_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
+function camNote(files) {
+  const p = document.createElement('p'); p.className = 'camnote'; p.append('撮った写真は、このアプリの中だけに入ります。');
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'スマホのアルバムにも保存 ›'; b.onclick = () => saveToAlbum(files);
+  p.appendChild(b); return p;
+}
+async function saveToAlbum(files) {
+  try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return; } }
+  catch (e) { if (e && e.name === 'AbortError') return; }
+  for (const f of files) {   // no share screen here: save it as a file
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = 'sanpo-' + Date.now() + '.jpg';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+}
 async function shrinkPhoto(d, max, cap) { return drawJpeg(await loadImg(d), max, cap); }
-function pickPhotos(max, done) {   // must start inside a tap
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;
+function pickPhotos(max, done, cam) {   // must start inside a tap. cam: straight to the camera (a phone opens it at once, no menu)
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+  if (cam) inp.setAttribute('capture', 'environment'); else inp.multiple = true;
   document.body.appendChild(inp);
   inp.onchange = async () => {
     const fs = [...inp.files].slice(0, Math.max(1, max)); inp.remove();
     if (!fs.length) return;
     toast('写真を、のこす大きさにしています…');
-    const out = []; for (const f of fs) { try { out.push(await makeThumb(f)); } catch (e) {} }
+    const out = []; for (const f of fs) { try { const t = await makeThumb(f); if (cam) t.file = f; out.push(t); } catch (e) {} }   // a shot keeps its file: for スマホのアルバムにも保存
     out.length ? done(out) : toast('この写真は読み込めませんでした');
   };
   inp.click();
