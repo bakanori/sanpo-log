@@ -236,6 +236,20 @@ body.sp #fWhenRow.open{display:flex}
 .shopf .shin[hidden]{display:none}
 .shopf .shin input{flex:1;min-width:0;font:inherit;font-size:16px;border:1px solid var(--ink);border-radius:10px;padding:9px 12px}
 .shopf .shv{display:flex;gap:4px;align-items:center;flex-wrap:wrap;max-width:100%}
+/* 寄ったところ (v2.23.0): opened by 寄ったところ, only that; the places near the memo, to press */
+#fWhereBox.shoponly #fScope,#sheet #fWhereBox.shoponly .chint,#fWhereBox.shoponly #fLoc{display:none!important}
+#fWhereBox.shoponly .shopf{border-top:0;margin-top:0;padding-top:0}
+.shopf .near{width:100%}
+.shopf .near[hidden],.shopf .nalt[hidden],.shopf.has .near,.shopf.has .nalt{display:none}
+.ng{margin:2px 0 12px;width:100%}
+.ng .nk,.shopf .nalt{display:block;font-size:11px;line-height:1.4;color:var(--mute);margin:0 0 6px;letter-spacing:.06em}
+.ng .nc{display:flex;flex-wrap:wrap;gap:6px;min-height:38px}
+.ng.wait .nc{align-items:center;font-size:11px;color:var(--mute)}
+.np{display:inline-flex;align-items:baseline;gap:6px;min-height:38px;max-width:100%;padding:0 13px;border:1px solid var(--hair);border-radius:999px;background:#fff;font-size:13px;color:var(--ink);cursor:pointer;line-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np small{font:10px/1 var(--mono);color:var(--mute)}
+@media (hover:hover){.np:hover{border-color:var(--ink)}}
+.ncr{display:block;margin-top:6px;font-size:9px;color:#aaa}
+.nhere{min-height:38px;padding:0 14px;border:1px solid var(--ink);border-radius:999px;background:#fff;font-size:12px;color:var(--ink);margin:2px 0 10px}
 .shopf.has .shq,.shopf.has .shpaste,.shopf.has .shin{display:none}
 .shopf:not(.has) .shv{display:none}
 .shopf .shx{font:10px/1 var(--mono);letter-spacing:.08em;color:var(--mute);padding:10px 8px}
