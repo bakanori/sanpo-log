@@ -214,7 +214,7 @@ function yearCal(days) {
 function walkStat(d) {
   const ns = IX.byDate.get(d) || [];
   const towns = uniq(ns.filter(n => n.k[0] === 't').map(n => n.k)).length;
-  const raw = (Store.walks.get(d) || {}).sum ? 0 : 1;   // まだ書いていない日 = この日のことを、まだ書いていない
+  const raw = (Store.walks.get(d) || {}).sum ? 0 : 1;   // この日のことが、まだ (v2.23.1; was まだ書いていない日, which read wrong right after writing a memo)
   return { ns, towns, raw };
 }
 function renderDrawer() {
@@ -257,7 +257,7 @@ function renderDrawer() {
     }
     const nraw = days.filter(d => walkStat(d).raw).length;
     const seg = document.createElement('div'); seg.className = 'seg';
-    seg.innerHTML = `<button data-r="0">すべて ${days.length}</button><button data-r="1">まだ書いていない日 ${nraw}</button>`;
+    seg.innerHTML = `<button data-r="0">すべて ${days.length}</button><button data-r="1">この日のことが、まだ ${nraw}</button>`;
     seg.querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.r === +dRaw); b.onclick = () => { dRaw = !!+b.dataset.r; renderDrawer(); }; });
     frag.appendChild(seg);
     let month = '';
@@ -268,7 +268,7 @@ function renderDrawer() {
         (IX.byDate.get(d) || []).some(n => (n.t || '').includes(q) || (n.x || '').includes(q) || (n.s && ((n.s.n || '') + (n.s.a || '')).includes(q)) || placeLabel(n.k).includes(q) || (n.tags || []).some(t => t.includes(q)));
     };
     const list = days.filter(d => (!dRaw || walkStat(d).raw) && hit(d));
-    if (!list.length) empty(q ? '見つかりませんでした' : dRaw ? 'まだ書いていない日はありません。ぜんぶ書けています' : 'まだ散歩の記録はありません');
+    if (!list.length) empty(q ? '見つかりませんでした' : dRaw ? '「この日のこと」が、まだの日はありません。ぜんぶ書けています' : 'まだ散歩の記録はありません');
     list.forEach(d => {
       if (d.slice(0, 7) !== month) { month = d.slice(0, 7); const r = document.createElement('div'); r.className = 'rule'; r.textContent = month.replace('-', '.'); frag.appendChild(r); }
       const w = Store.walks.get(d) || {}, st = walkStat(d);
@@ -480,8 +480,8 @@ $('#bLog').onclick = () => { if ($('#drawer').classList.contains('open')) { Pane
 $('#bUp').onclick = up;
 function whereText() {
   const cnt = `メモ ${Store.notes.size} 件・散歩 ${walkDays().length} 日`;
-  $('#mWhere').textContent = FB.user ? `記録はこの端末と、Googleアカウントのクラウドに保存されています（${cnt}）。スマホとPCで自動で同じになります。写真だけは、クラウドに送らず、この端末の中に置いています。`
-    : FB.enabled() ? `記録は今、このブラウザの中だけに保存されています（${cnt}）。「Googleでログイン」をすると、クラウドにも保存されて、スマホとPCで同じになります（写真だけは、ログインしてもこの端末の中です）。`
+  $('#mWhere').textContent = FB.user ? `記録はこの端末と、Googleアカウントのクラウドに保存されています（${cnt}）。スマホとPCで自動で同じになります。元の写真は、クラウドに送らず、この端末の中に置いています。`
+    : FB.enabled() ? `記録は今、このブラウザの中だけに保存されています（${cnt}）。「Googleでログイン」をすると、クラウドにも保存されて、スマホとPCで同じになります（元の写真は、ログインしてもこの端末の中です）。`
     : `記録はこのブラウザの中に保存されています（${cnt}）。ブラウザのデータを消すと記録も消えるので、時々「バックアップする」を押してください。スマホ→PCへ移すときも、バックアップ→「バックアップから戻す」でOKです。`;
 }
 function a2hsText() {
@@ -890,7 +890,8 @@ async function photoInfo() {
   for (const [k, v] of es) { exportThumbs[k] = v.d; big += v.d.length; const sm = v.s || (v.d.length <= 20000 ? v.d : null); if (sm) { exportSmall[k] = sm; small += sm.length; } }
   const yet = await unbackedPhotos();
   const when = lastOut ? `最後のバックアップ：${mdj(lastOut)}。${yet ? `まだの写真が ${yet} 枚あります。` : ''}` : (es.length ? 'まだ一度もバックアップしていません。' : '');
-  $('#mPhotos').textContent = `この端末の写真 ${es.length} 枚（約 ${MB(big)}）。写真はクラウドにも、グループにも送らず、この端末の中だけに置いています。${when}`;
+  const inGroup = typeof GR !== 'undefined' && GR.anyOn();   // v2.23.1: since 2.19 a shared memo's photos go small to the group, so say so
+  $('#mPhotos').textContent = `この端末の写真 ${es.length} 枚（約 ${MB(big)}）。` + (inGroup ? '自分だけのメモの写真は、どこにも送りません。グループに共有したメモの写真だけ、小さくして（1枚0.1MBほど）グループの人に送っています。' : '写真はどこにも送らず、この端末の中だけに置いています。') + when;
   const o = $('#mPics').options; o[0].textContent = `写真もいっしょに（約 ${MB(big)}）`; o[1].textContent = `写真は小さくして（約 ${MB(small)}）`;
   for (const [k, v] of es) if (!exportSmall[k]) Thumbs.small(k).then(sm => { if (sm) exportSmall[k] = sm; });   // old backups without a small copy
 }
