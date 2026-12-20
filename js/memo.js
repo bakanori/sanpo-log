@@ -349,12 +349,14 @@ const mkBtn = (txt, cls, fn, title) => { const b = document.createElement('butto
 function entryNode(n, opt = {}) {
   if (opt.other) return otherEntry(n, opt);
   const d = document.createElement('div'); d.className = 'entry'; d.dataset.id = n.id;
-  d.innerHTML = `<div class="meta"><span class="d"></span></div><div class="acts"><button class="ad" type="button">写真を足す</button><button class="ed" type="button">なおす</button></div><div class="pl"></div><div class="t"></div><div class="dx"></div><div class="shr"></div><div class="ph"></div><div class="tg"></div>`;
+  // v2.24.0: the words first — when · where, the words, photos, 寄ったところ, tags; the buttons last, in one row that all look alike
+  d.innerHTML = `<div class="meta"><span class="d"></span></div><div class="pl"></div><div class="t"></div><div class="dx"></div><div class="ph"></div><div class="shr"></div><div class="tg"></div><div class="acts"><span class="go"></span><span class="mk"><button class="ad" type="button">写真を足す</button><button class="ed" type="button">なおす</button></span></div>`;
   d.classList.add('own');
   d.querySelector('.d').textContent = (opt.timeOnly ? (n.at || '--:--') : fmtDay(n.d) + (n.at ? '  ' + n.at : ''));
-  const meta = d.querySelector('.meta');
-  if (!opt.timeOnly) meta.appendChild(mkBtn('この日の散歩 ›', 'tag', () => openWalk(n.d), 'この日の散歩を見る'));
-  if (n.loc) meta.appendChild(mkBtn('地図で見る', 'tag', () => showPin(n.loc, n.k), fmtLoc(n.loc) + '（押すと、書いた場所を地図で見る）'));
+  const meta = d.querySelector('.meta'), go = d.querySelector('.acts .go');
+  if (!opt.timeOnly) go.appendChild(mkBtn('この日の散歩 ›', 'gw', () => openWalk(n.d), 'この日の散歩を見る'));
+  if (n.loc) go.appendChild(mkBtn('地図で見る', 'gm', () => showPin(n.loc, n.k), fmtLoc(n.loc) + '（押すと、書いた場所を地図で見る）'));
+  if (!go.childNodes.length) go.remove();
   const sg = GR.sharedTo(n);
   if (sg.length) { const sh = whoChip(GR.me()); sh.firstChild.style.background = sg[0].color(GR.me()); sh.lastChild.textContent = '共有中'; sh.title = `「${sg.map(G => G.g.name).join('」「')}」に共有しています`; meta.appendChild(sh); }
   const pl = d.querySelector('.pl');
@@ -366,7 +368,7 @@ function entryNode(n, opt = {}) {
   d.querySelector('.ph').appendChild(chips(n.p, n));
   d.insertBefore(thumbStrip(n), d.querySelector('.ph'));
   d.querySelector('.tg').appendChild(tagChips(n.tags));
-  const wr = GR.on() && withRow(n, GR.me()); if (wr) d.appendChild(wr);
+  const wr = GR.on() && withRow(n, GR.me()); if (wr) d.insertBefore(wr, d.querySelector('.acts'));
   d.querySelector('.ed').onclick = e => { e.stopPropagation(); editEntry(d, n); };
   d.querySelector('.ad').onclick = e => { e.stopPropagation(); addPhotoUI(d, n); };
   d.onclick = e => {   // anywhere on the card: show it on the map
@@ -416,7 +418,7 @@ function addPhotoUI(node, n) {
 }
 function otherEntry(n, opt) {   // someone else's memo in the group: read only, no GPS
   const d = document.createElement('div'); d.className = 'entry other'; d.dataset.id = n.id || ''; d.dataset.by = n.by || '';
-  d.innerHTML = `<div class="meta"></div><div class="acts"></div><div class="pl"></div><div class="t"></div><div class="dx"></div><div class="shr"></div><div class="ph"></div><div class="tg"></div>`;
+  d.innerHTML = `<div class="meta"></div><div class="pl"></div><div class="t"></div><div class="dx"></div><div class="ph"></div><div class="shr"></div><div class="tg"></div>`;   // the same order as yours (v2.24.0)
   const meta = d.querySelector('.meta');
   meta.appendChild(whoChip(n.by));
   const dt = document.createElement('span'); dt.className = 'd'; dt.textContent = fmtDay(n.d) + (n.at ? '  ' + n.at : ''); meta.appendChild(dt);
