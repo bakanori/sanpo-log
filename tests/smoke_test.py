@@ -97,7 +97,9 @@ async def app(b, phone, base):
       const real = window.fetch; let calls = 0;
       window.fetch = async (u, o) => String(u).includes('photon.komoot.io') ? (calls++, new Response(JSON.stringify(FIX), { headers: { 'Content-Type': 'application/json' } })) : real(u, o);
       Store.putNote({ id: 'nearb', k, d: '2026-11-01', at: '10:00', t: '前の店', s: { n: '前の店' }, loc: [P[0] + .0002, P[1] + .0003, 8] });
-      setFormLoc([P[0], P[1], 10]); $('#fShopT').click(); await new Promise(r => setTimeout(r, 700));
+      setFormLoc([P[0], P[1], 10]); $('#fShopT').click();
+      const wait = [$('#fShopT').getAttribute('aria-expanded'), $('#fWhereBox').querySelectorAll('.ng.wait .nsk').length];   // v2.23.1: the room is kept while they come; 寄ったところ is dark while open
+      await new Promise(r => setTimeout(r, 700));
       const box = $('#fWhereBox'), groups = () => [...box.querySelectorAll('.ng')].map(g => [g.querySelector('.nk').textContent, [...g.querySelectorAll('.np')].map(b => b.firstChild.textContent)]);
       const a = [box.classList.contains('shoponly'), getComputedStyle($('#fScope')).display === 'none', groups()];
       [...box.querySelectorAll('.np')].find(b => b.firstChild.textContent === '和菓子屋').click(); await new Promise(r => setTimeout(r, 900));
@@ -106,10 +108,10 @@ async def app(b, phone, base):
       a.push(box.querySelectorAll('.np').length, calls);
       window.fetch = async (u, o) => String(u).includes('photon.komoot.io') ? Promise.reject(new TypeError('offline')) : real(u, o);
       setFormLoc([P[0] + .003, P[1] + .003, 10]); box.classList.remove('open'); $('#fShopT').click(); await new Promise(r => setTimeout(r, 700));
-      a.push(groups().map(g => g[0]));
+      a.push(groups().map(g => g[0]), (box.querySelector('.ng.none .nc') || {}).textContent, wait);
       window.fetch = real; Store.delNote('nearb'); setFormLoc(null); $('#fText').value = ''; paintWbar(); box.classList.remove('open', 'shoponly'); return a; }""")
-    ok = r[:2] == [True, True] and r[2] == [['前に寄ったところ', ['前の店']], ['近くの場所', ['カフェ小町', '和菓子屋', '鎌倉駅']]] and r[3] == ['和菓子屋', True, True] and r[4] == 4 and r[5] == 1 and r[6] == ['前に寄ったところ']
-    check(f'{tag}: 寄ったところ → only that; the places near (nearest first, no parking / paths, one station), mine from before; one press puts it on; はずす brings them back; no signal: only mine from before', ok, r)
+    ok = r[:2] == [True, True] and r[2] == [['前に寄ったところ', ['前の店']], ['近くの場所', ['カフェ小町', '和菓子屋', '鎌倉駅']]] and r[3] == ['和菓子屋', True, True] and r[4] == 4 and r[5] == 1 and r[6] == ['前に寄ったところ', '近くの場所'] and r[7] == 'いまは、近くの場所を出せませんでした' and r[8] == ['true', 8]
+    check(f'{tag}: 寄ったところ → only that; the places near (nearest first, no parking / paths, one station), mine from before; one press puts it on; はずす brings them back; no signal: mine from before, and it says so; the room is kept while they come', ok, r)
     # a shop: the address finds the town
     r = await m.evaluate("async () => { const p = parseShop('喫茶テスト\\n日本、〒248-0006 神奈川県鎌倉市小町２丁目１０−１１\\nhttps://maps.app.goo.gl/test'); const k = await addrKey(p.a); return [p.n, p.u, k && placeName(k.key)]; }")
     check(f'{tag}: a copied shop finds its town', r == ['喫茶テスト', 'https://maps.app.goo.gl/test', '小町二丁目'], r)
@@ -134,7 +136,18 @@ async def app(b, phone, base):
     await m.evaluate("() => $('#bData').onclick()"); await m.wait_for_timeout(600)
     w = await m.evaluate("() => [$('#mBackup h4').textContent, $('#mDown').textContent]")
     check(f'{tag}: 設定 says バックアップ', w[0] == 'バックアップ', w)
-    await m.evaluate("() => closePanel('modal')"); await m.wait_for_timeout(300)
+    # v2.23.1: the words say what really happens — where photos go (alone / in a group), この日のことが、まだ, and ✓ 行った as a state once there are memos
+    r = await m.evaluate("""async () => { const a = [$('#mBackup p').textContent.startsWith('元の写真は、この端末の中だけ')];
+      await photoInfo(); a.push($('#mPhotos').textContent.includes('写真はどこにも送らず'));
+      const o = GR.anyOn; GR.anyOn = () => true; await photoInfo(); a.push($('#mPhotos').textContent.includes('グループに共有したメモの写真だけ、小さくして')); GR.anyOn = o; await photoInfo();
+      closePanel('modal'); await new Promise(r => setTimeout(r, 300));
+      Store.putNote({ id: 'itta1', k: 'm14204', d: '2026-11-02', t: 'いった' }); selectByKey('m14204'); await new Promise(r => setTimeout(r, 700));
+      const t = $('#sToggle'), cs = getComputedStyle(t); a.push([t.disabled, t.classList.contains('on'), cs.backgroundColor, cs.borderTopColor]);
+      Store.delNote('itta1'); await new Promise(r => setTimeout(r, 300)); a.push(t.disabled); closePanel('sheet'); await new Promise(r => setTimeout(r, 300));
+      openDrawer('walks'); await new Promise(r => setTimeout(r, 600)); a.push(($('#dBody .seg button[data-r="1"]') || {}).textContent || ''); closePanel('drawer'); await new Promise(r => setTimeout(r, 300));
+      return a; }""")
+    ok = r[:3] == [True, True, True] and r[3] == [True, True, 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'] and r[4] is False and r[5].startswith('この日のことが、まだ')
+    check(f'{tag}: the words say what happens — photos (alone / in a group), この日のことが、まだ; ✓ 行った is a state once there are memos', ok, r)
     await m.evaluate("""async () => { const px = 'data:image/jpeg;base64,/9j/4AAQ'; for (const id of ['ttesta1', 'ttestb2']) await Thumbs.put(id, px, false, px);
       Store.putNote({ id: 'old1', k: D.towns['14204'][3].k, d: '2025-01-01', t: '昔', im: ['ttesta1', 'ttestb2'] }); $('#bkPill').hidden = true; await backupPill(); }"""); await m.wait_for_timeout(400)
     check(f'{tag}: the backup card appears when photos wait', await m.evaluate("() => !$('#bkPill').hidden && $('#bkTxt').textContent.includes('2枚')"))
