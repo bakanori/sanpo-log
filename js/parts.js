@@ -347,7 +347,7 @@ function toast(s, ms, act) {   // act: [label, fn] — one button, e.g. もど�
 /* けす (v2.17.0): beside なおす on your own memo, always — phone and PC. No sliding: a list is for finding and opening;
    a slide fought with scrolling and with the list being drawn again. Gone at once, with もどす for 5 seconds (delNoteUndo). */
 function kesuOn(card, n) {
-  const acts = card.querySelector(':scope > .acts');
+  const acts = card.querySelector(':scope > .acts .mk') || card.querySelector(':scope > .acts');   // v2.24.0: after なおす, at the right end of the last row
   if (!acts) return card;
   const k = mkBtn('けす', 'kesu', e => {
     e.stopPropagation(); if (card.classList.contains('gone')) return;
