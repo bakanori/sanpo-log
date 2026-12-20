@@ -138,7 +138,13 @@ function buildScope() {
   scopeChips($('#fScope'), ancestors(S.sel.key), formKey, k => { formKey = k; paintWhere(); });
   $('#fWhereBox').classList.remove('open'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick();
 }
+function paintShopT() {   // 寄ったところ (v2.23.1): dark while its box is open, and once a place is on (like 写真を選ぶ)
+  const t = $('#fShopT'), w = $('#fWhereBox'); if (!t || !w) return;
+  t.classList.toggle('on', !!formShop);
+  t.setAttribute('aria-expanded', w.classList.contains('open') && w.classList.contains('shoponly') ? 'true' : 'false');
+}
 function paintWhere() {   // 場所：稲村ガ崎四丁目 ▾ — where this memo goes (and whether it has your position)
+  paintShopT();
   const b = $('#fWhere'); if (!b || !formKey) return;
   b.textContent = `場所：${formShop ? (formShop.n || '寄ったところ') + '・' : ''}${placeName(formKey) || ''}${formLoc && !formShop ? '・位置あり' : ''} ▾`;
   paintCompose();
@@ -159,6 +165,7 @@ function paintLinks(fresh) {
   row.hidden = !ls.length; paintPick();
 }
 function paintPick() {   // 写真を選ぶ is on once photos are in; 写真のリンク says how many links (v2.22.0)
+  paintShopT();
   const b = $('#fPick'), l = $('#fLinkT'); if (!b || !l) return;
   const n = typeof formThumbs === 'undefined' ? 0 : formThumbs.length, nl = parseLinks($('#fLinks').value).length;
   b.classList.toggle('on', n > 0);
@@ -290,7 +297,7 @@ function bulkDlg(ph, over, onDone) {
     `${ph.length} 枚。撮った時刻で、近いメモに分けました。ちがっていたら、えらびなおしてください。`,
     over ? el2('p', '', `一度に入れられるのは40枚までです（のこりの ${over} 枚は、もう一度どうぞ）。`) : null,
     list,
-    el2('p', '', '写真は、この端末の中だけに置きます。写真に入っていた場所の情報は、分けるのに使ったら消します。')
+    el2('p', '', '元の写真は、この端末の中だけに置きます。写真に入っていた場所の情報は、分けるのに使ったら消します。')
   ], [['のこす', 'btn', go], ['やめる', 'btn ghost', () => { closeRoute(); if (onDone) onDone(); }]]);
   paint();
 }
@@ -670,7 +677,9 @@ $('#cX').onclick = () => {   // close: back to where you were
 };
 $('#cWhenCh').onclick = () => $('#fWhen').onclick();   // the date row comes out (and goes away again)
 $('#cWhereCh').onclick = () => $('#fWhere').onclick();
-$('#fShopT').onclick = () => { $('#fWhereBox').classList.add('open', 'shoponly'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); fShop.near(); setTimeout(() => fShop.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };   // 寄ったところ: only that (the town is under どこ 変える)
+$('#fShopT').onclick = () => {
+  const w = $('#fWhereBox'); if (w.classList.contains('open') && w.classList.contains('shoponly')) { w.classList.remove('open', 'shoponly'); paintWhere(); paintPick(); return; }   // pressed again: closes, like the other tools
+  $('#fWhereBox').classList.add('open', 'shoponly'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); fShop.near(); setTimeout(() => fShop.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };   // 寄ったところ: only that (the town is under どこ 変える)
 $('#fLinkT').onclick = () => { $('#fPhotoBox').classList.add('open'); $('#fWhereBox').classList.remove('open'); paintWhere(); paintPick(); $('#fIgPaste').click(); };
 $('#fGpxT').onclick = () => pickGPX();
 $('#fBulkT').onclick = () => { const d = composeDay || today(); pickBulk(() => openWalk(d)); };
@@ -1067,13 +1076,15 @@ function shopField(o) {
     const pick = p => o.onShop(p);
     const before = shopsBefore(pos);
     if (before.length) box2.appendChild(nearGroup('前に寄ったところ', before, pick));
-    const g = nearGroup('近くの場所', [], pick); g.classList.add('wait'); g.querySelector('.nc').textContent = 'さがしています…'; box2.appendChild(g);
+    const g = nearGroup('近くの場所', [], pick, 'さがしています…'); g.classList.add('wait');
+    for (const w of [92, 64, 118, 76, 104, 84, 124, 70]) { const i = document.createElement('i'); i.className = 'nsk'; i.style.width = w + 'px'; g.querySelector('.nc').appendChild(i); }   // v2.23.1: the room the places will take, kept while they come — nothing jumps under the finger
+    box2.appendChild(g);
     box2.hidden = false; alt.hidden = false;
     const ps = await nearPlaces(pos, o.k ? o.k() : null);
     if (seq !== nearSeq) return;
-    if (ps.length) g.replaceWith(nearGroup('近くの場所', ps, pick, '場所の名前：© OpenStreetMap'));
-    else g.remove();
-    if (!box2.children.length) { box2.hidden = true; alt.hidden = true; }
+    const h0 = g.querySelector('.nc').offsetHeight, g2 = nearGroup('近くの場所', ps, pick, ps.length ? '場所の名前：© OpenStreetMap' : '');
+    if (!ps.length) { g2.classList.add('none'); g2.querySelector('.nc').textContent = 'いまは、近くの場所を出せませんでした'; }   // no signal: say so, in place (the box does not vanish)
+    g.replaceWith(g2); growFrom(g2.querySelector('.nc'), h0);
   };
   const show = (s, k) => {
     const v = q('.shv'); v.innerHTML = ''; box.classList.toggle('has', !!s);
@@ -1084,6 +1095,13 @@ function shopField(o) {
   fill();
   const clear = () => { inp.value = ''; q('.shin').hidden = true; q('.shpaste').classList.remove('ready'); fill(); };
   return { el: box, show, fill, take, clear, near, name: v => { inp.value = v || ''; } };
+}
+function growFrom(el, h0) {   // a box that changes size does it smoothly, not in one jump (v2.23.1)
+  const h1 = el.offsetHeight;
+  if (Math.abs(h1 - h0) < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.style.height = h0 + 'px'; el.style.overflow = 'hidden'; void el.offsetHeight;
+  el.style.transition = 'height .22s ease'; el.style.height = h1 + 'px';
+  setTimeout(() => { el.style.height = ''; el.style.overflow = ''; el.style.transition = ''; }, 260);
 }
 const distM = (a, b) => Math.round(Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 111000 * Math.cos(a[0] * Math.PI / 180)));
 function nearGroup(title, items, pick, credit) {
