@@ -72,6 +72,13 @@ async def app(b, phone, base):
     gone = await m.evaluate("() => ![...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）') && $('#toast').textContent.includes('もどす')")
     await m.click('#toast .tact'); await m.wait_for_timeout(600)
     check(f'{tag}: けす beside なおす, always there (no sliding); もどす', r[0] and r[1][-2:] == ['なおす', 'けす'] and r[2] == 0 and gone and await m.evaluate("() => [...Store.notes.values()].some(n => n.t === 'テストの散歩（なおした）')"), [r, gone])
+    # v2.24.0: a memo reads words first — when, the words, photos, 寄ったところ, tags — and its buttons are one row at the bottom, all alike, no word broken
+    r = await m.evaluate("""() => { const e = document.querySelector('#sEntries .entry.own'); if (!e) return null;
+      const kids = [...e.children].map(c => c.className.split(' ')[0]), bs = [...e.querySelectorAll('.acts button')];
+      return [kids, bs.map(b => b.textContent), new Set(bs.map(b => Math.round(b.getBoundingClientRect().top))).size,
+        bs.every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height <= 46), bs.map(b => getComputedStyle(b).borderTopWidth).every(w => w === '0px')]; }""")
+    ok = bool(r) and r[0][0] == 'meta' and r[0][-1] == 'acts' and r[0].index('t') < r[0].index('acts') and r[1][-3:] == ['写真を足す', 'なおす', 'けす'] and r[2] == 1 and r[3] and r[4]
+    check(f'{tag}: a memo reads words first; its buttons are one row at the bottom, all alike', ok, r)
     # an Instagram link pasted into the memo becomes a photo mark
     await m.evaluate("() => { plus(); const e = new Event('paste', { bubbles: true, cancelable: true }); e.clipboardData = { getData: () => 'https://www.instagram.com/p/TEST12345/' }; $('#fText').dispatchEvent(e); }"); await m.wait_for_timeout(400)
     check(f'{tag}: a pasted Instagram link becomes a photo', await m.evaluate("() => parseLinks($('#fLinks').value).length === 1 && $('#fLinkT').textContent === '写真のリンク 1'"))
