@@ -421,7 +421,10 @@ function albumInto(frag, q) {
         const im = new Image(), now = Thumbs.memS.get(x.img); im.alt = ''; b.appendChild(im);
         if (now) { im.src = now; im.className = 'on'; } else b.dataset.img = x.img;   // drawn again after a sync: what is here shows at once
       }
-      else { b.classList.add('lk'); b.innerHTML = PIC_MARK; }   // an Instagram / X post: the photo mark, as by a name
+      else {   // an Instagram / X post (its picture can't be shown here): the photo mark, and where it is — in words, not their logo (v2.24.1)
+        const pp = photoPost(x.u), svc = pp && pp.svc === 'x' ? 'X' : 'Instagram';
+        b.classList.add('lk'); b.innerHTML = PIC_MARK; b.appendChild(el2('span', 'svn', svc)); b.setAttribute('aria-label', `${svc} の写真 ${x.cap}`);
+      }
       if (x.by && x.by !== me) { const i = document.createElement('i'); i.style.background = GR.color(x.by); b.appendChild(i); }
       b.onclick = () => IG.open(all, all.indexOf(x), true);
       g.appendChild(b);
