@@ -299,6 +299,12 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
       const a = [IG.on(), !$('#igMemo').hidden, $('#igCap').textContent.includes('はなこの海')]; $('#igMemo').click(); await new Promise(r => setTimeout(r, 900));
       const e = document.querySelector('#sEntries .entry.lit'); return a.concat([IG.on(), $('#sheet').classList.contains('open') && S.sel && S.sel.key === D.towns['14204'][25].k, !!e && e.dataset.by === 'u2']); }""")
     check('album: a photo opens big with 「このメモへ ›」, which opens its place and lights that memo', r == [True, True, True, False, True, True], r)
+    # v2.24.1: an Instagram / X post (its picture can't be shown in the album) says where it is — in words, not a logo
+    r = await m.evaluate("""async () => { closePanel('sheet'); Store.putNote({ id: 'igw1', k: D.towns['14204'][26].k, d: today(), t: 'いんすた', p: ['https://www.instagram.com/p/DAbc123xyz/', 'https://x.com/a/status/1234567890'] });
+      openDrawer('photo'); await new Promise(r => setTimeout(r, 700));
+      const a = [...document.querySelectorAll('#dBody .agrid .at.lk')].map(b => [(b.querySelector('.svn') || {}).textContent, b.getAttribute('aria-label').split(' ')[0], !b.querySelector('img')]);
+      Store.delNote('igw1'); closePanel('drawer'); await new Promise(r => setTimeout(r, 300)); return a; }""")
+    check('album: an Instagram / X post says where it is, in words (no logo)', sorted(map(tuple, r)) == [('Instagram', 'Instagram', True), ('X', 'X', True)], r)
     await m.evaluate("() => { Store.delNote('away1'); IG.open([{ img: 'tzznothere2', cap: 'x', k: D.towns['14204'][25].k }], 0); }"); r = await m.evaluate("() => { const h = $('#igMemo').hidden; closePanel('ig', true); return h; }")
     check('album: from a memo (not the album) the viewer has no 「このメモへ」', r is True, r)
     r = await m.evaluate("""async () => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#4a7'; g.fillRect(0, 0, 800, 600);
