@@ -487,16 +487,83 @@ function whereText() {
     : FB.enabled() ? `記録は今、このブラウザの中だけに保存されています（${cnt}）。「Googleでログイン」をすると、クラウドにも保存されて、スマホとPCで同じになります（元の写真は、ログインしてもこの端末の中です）。`
     : `記録はこのブラウザの中に保存されています（${cnt}）。ブラウザのデータを消すと記録も消えるので、時々「バックアップする」を押してください。スマホ→PCへ移すときも、バックアップ→「バックアップから戻す」でOKです。`;
 }
+/* v2.25.0 記録を守る. Safari on an iPhone deletes a site's records after 7 days without a visit; an app put on the
+   home screen keeps its own (and is not deleted). So: ask the phone to keep the records (persist — no dialog in Safari
+   or Chrome), say first in 設定 whether they are kept, and suggest the home screen once (twice at most) after the first town. */
+function env() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  return { ua, ios, phone: ios || /Android/.test(ua), standalone: matchMedia('(display-mode: standalone)').matches || !!navigator.standalone, ff: /Firefox|FxiOS/.test(ua) };
+}
+const KEEP = 'sanpo-keep';   // {n: times the card was shown, at: which opening}
+let launches = 1; try { launches = (+localStorage.getItem('sanpo-launch') || 0) + 1; localStorage.setItem('sanpo-launch', String(launches)); } catch (e) {}
+let kept = false;
+async function keepAsk() {
+  const e = env(), st = navigator.storage;
+  if (!st || !st.persist || !st.persisted) return kept = false;
+  try { kept = await st.persisted(); if (!kept && (e.standalone || !e.ff)) kept = await st.persist(); } catch (x) { kept = false; }   // Firefox would ask with a dialog: not there
+  return kept;
+}
+const keepSafe = () => env().standalone || kept;
+function keepRead() { let s = { n: 0, at: 0 }; try { s = Object.assign(s, JSON.parse(localStorage.getItem(KEEP) || '{}')); } catch (e) {} return s; }
+let keepTries = 0, keepN = 0;
+function keepPill() {
+  const p = $('#keepPill'); if (!p || !p.hidden) return;
+  const e = env(); if (!e.phone || keepSafe()) return;
+  if (!Store.notes.size && !Store.places.size) return;   // nothing to keep yet
+  const s = keepRead();
+  if (s.n >= 2 || (s.n === 1 && launches - s.at < 3)) return;   // the second (last) time: three openings later
+  const b = document.body.classList;
+  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#bkPill').hidden || !$('#okPill').hidden) {
+    if (++keepTries < 15) setTimeout(keepPill, 20000);   // busy now: a little later (closing a panel also asks again)
+    return;
+  }
+  const t = $('#keepTxt'); t.textContent = '';
+  t.appendChild(el2('b', '', 'ホーム画面に、置きましょう')); t.appendChild(document.createElement('br'));
+  t.appendChild(document.createTextNode(e.ios ? 'Safari のままだと、7日開かない間に記録が消えることがあります（iPhone のきまり）。ホーム画面から開けば、消えません。'
+    : 'ホーム画面に置くと、記録が消えにくくなり、アプリのように開けます。'));
+  keepN = s.n + 1;
+  try { localStorage.setItem(KEEP, JSON.stringify({ n: keepN, at: launches })); } catch (x) {}
+  p.hidden = false;
+}
+$('#keepGo').onclick = () => {
+  $('#keepPill').hidden = true; $('#bData').onclick();
+  setTimeout(() => { const a = $('#a2hsBox'); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }, 300);
+};
+$('#keepLater').onclick = () => { $('#keepPill').hidden = true; toast(keepN < 2 ? 'また今度、もう一度だけお知らせします' : '設定の「記録のありか」から、いつでも見られます', 3200); };
+$('#firstKeep').onclick = () => { $('#bData').onclick(); setTimeout(() => $('#fbBox').scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); };
+function keepFirst() {   // the app just put on the home screen opens empty (its records are kept apart from the browser's): show how to bring them
+  const e = env(); $('#firstKeep').hidden = !(e.ios && e.standalone && FB.enabled() && !FB.user);
+}
+function safeText() {
+  const e = env(), m = $('#mSafe'); m.textContent = ''; m.classList.remove('warn');
+  if (keepSafe()) { m.hidden = false; m.appendChild(el2('b', '', '✓ この端末の記録は、守られています')); if (e.standalone) m.appendChild(document.createTextNode('（ホーム画面から開いています）')); return; }
+  if (!e.phone) { m.hidden = true; return; }
+  m.hidden = false; m.classList.add('warn');
+  m.appendChild(el2('b', '', 'まだ守られていません。'));
+  m.appendChild(document.createTextNode(e.ios ? 'ブラウザのままだと、7日開かない間に記録が消えることがあります（iPhone のきまり）。' : 'ブラウザのデータを消すと、記録も消えます。'));
+  m.appendChild(document.createElement('br'));
+  const go = el2('button', 'go', 'ホーム画面に置く ›'); go.type = 'button';
+  go.onclick = () => { const a = $('#a2hsBox'); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); };
+  m.appendChild(go);
+}
 function a2hsText() {
-  const ua = navigator.userAgent, standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  const phone = ios || /Android/.test(ua);
-  $('#a2hsBox').hidden = standalone || !phone;
-  if (standalone || !phone) return;
-  const how = ios && /CriOS/.test(ua) ? 'アドレスバー右の共有ボタン（□に↑）→「ホーム画面に追加」→「追加」。'
-    : ios ? '共有ボタン（□に↑。見当たらなければ「…」の中）→「ホーム画面に追加」→「追加」。'
-    : '右上の︙ →「ホーム画面に追加」（または「アプリをインストール」）。';
-  $('#a2hs').textContent = how + 'アイコンから開くと、ブラウザのバーのない全画面で開きます。ホーム画面版は保存場所がブラウザと別なので、最初に1回「Googleでログイン」をしてください。';
+  const e = env();
+  $('#a2hsBox').hidden = e.standalone || !e.phone;
+  safeText();
+  if (e.standalone || !e.phone) return;
+  const add = e.ios && /CriOS/.test(e.ua) ? 'アドレスバー右の共有ボタン（□に↑）→「ホーム画面に追加」→「追加」'
+    : e.ios ? '共有ボタン（□に↑。見当たらなければ「…」の中）→「ホーム画面に追加」→「追加」'
+    : '右上の︙ →「ホーム画面に追加」（または「アプリをインストール」）';
+  $('#a2hs').textContent = 'アイコンから、アプリのように全画面で開けます。' + (e.ios ? 'ホーム画面から開けば、7日たっても記録は消えません。' : '');
+  const steps = [];
+  if (e.ios) {   // an iPhone keeps the home-screen app's records apart from the browser's: bring them over
+    if (FB.enabled()) steps.push(FB.user ? 'Googleでログインしています（記録はクラウドにもあります）' : '下の「Googleでログイン」で、記録をクラウドにも置く');
+    else steps.push('下の「バックアップする」で、記録をファイルにする');
+  }
+  steps.push(add);
+  if (e.ios) steps.push(FB.enabled() ? 'ホーム画面のアイコンから開いて、もう一度「Googleでログイン」。記録がそのまま出ます' : 'ホーム画面のアイコンから開いて、「バックアップから戻す」');
+  const ol = $('#a2hsSteps'); ol.textContent = ''; steps.forEach(t => ol.appendChild(el2('li', '', t)));
+  $('#a2hsNote').textContent = e.ios ? 'ホーム画面版は、記録の置き場所がブラウザと別です。写真もそのまま移すときは、「バックアップする（写真もいっしょに）」→ ホーム画面版で「バックアップから戻す」。' : '';
 }
 function home() { ['ig', 'join', 'geo', 'modal', 'sheet', 'wsheet', 'drawer'].forEach(id => { if ($('#' + id).classList.contains('open')) closePanel(id, true); }); origin = null; go(''); }
 $('#bHome').onclick = home; $('#brand').onclick = home;
@@ -867,7 +934,7 @@ async function backupPill() {
     if (!(n >= 10 || (ds.length && Date.now() - Math.min(...ds) >= MONTH))) return;
   }
   const b = document.body.classList;
-  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#okPill').hidden) {
+  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#okPill').hidden || !$('#keepPill').hidden) {
     if (++bkTries < 15) setTimeout(backupPill, 20000);   // busy now: ask again a little later
     return;
   }
@@ -885,8 +952,9 @@ $('#bkLater').onclick = () => {
   try { localStorage.setItem(BK_LATER, String(Date.now())); } catch (e) {}
   $('#bkPill').hidden = true; toast('1週間後に、もう一度お知らせします');
 };
+keepAsk().then(() => { keepFirst(); setTimeout(keepPill, 2500); });   // v2.25.0: before the backup card (losing everything first)
 setTimeout(backupPill, 4000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(backupPill, 1500); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(keepPill, 1200); setTimeout(backupPill, 1500); } });
 async function photoInfo() {
   const es = (await Thumbs.entries()).filter(([, v]) => v.d);
   exportThumbs = {}; exportSmall = {}; let big = 0, small = 0;
