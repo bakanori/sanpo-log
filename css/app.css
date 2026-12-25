@@ -102,18 +102,21 @@ body.first #first{display:flex;animation:fade .8s .9s both}
 #firstGo{min-height:58px;padding:0 34px;border-radius:29px;background:var(--accent);color:#fff;font-size:16px;letter-spacing:.12em;box-shadow:0 12px 30px rgba(255,79,0,.32);transition:transform var(--ui)}
 #firstGo:active{transform:scale(.96)}
 #firstGo[disabled]{opacity:.7}
-#firstMap{min-height:44px;padding:0 14px;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:4px}
+#firstMap,#firstKeep{min-height:44px;padding:0 14px;font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:4px}
+#firstKeep{color:var(--ink)}
 body.first #tools>*:not(#bData),body.first #fab,body.first #recBtn,body.first #hud,body.first #okPill{display:none!important}
 body.first #stats>div{visibility:hidden}
 #okPill{position:fixed;left:14px;bottom:calc(172px + var(--safe-b));z-index:5;min-height:44px;padding:0 18px;border-radius:22px;background:var(--ink);color:#fff;font-size:13px;letter-spacing:.04em;box-shadow:0 8px 22px rgba(0,0,0,.14);animation:fade .5s both}
 body:not(.sp) #okPill{left:auto;right:calc(22px + var(--safe-r));bottom:calc(72px + var(--safe-b))}
 body.sheet-open #okPill,body.wsheet-open #okPill,body.drawer-open #okPill,body.rec #okPill{display:none}
-#bkPill{position:fixed;left:14px;right:14px;bottom:calc(172px + var(--safe-b));z-index:5;padding:14px 16px 12px;border-radius:14px;background:#fff;border:1px solid var(--hair);box-shadow:0 10px 30px rgba(0,0,0,.12);animation:rise var(--t-move) var(--ease-out) both}
-body:not(.sp) #bkPill{left:auto;right:calc(22px + var(--safe-r));bottom:calc(72px + var(--safe-b));width:360px}
-#bkPill p{font-size:14px;line-height:1.6;color:var(--ink);margin:0 0 10px}
-#bkPill .acts{display:flex;gap:8px;flex-wrap:wrap}
-#bkPill .btn{min-height:44px;font-size:13px}
-body.first #bkPill,body.sheet-open #bkPill,body.wsheet-open #bkPill,body.drawer-open #bkPill,body.rec #bkPill{display:none}   /* going up: the path at the top (日本 / 神奈川県 / …) */
+#keepPill,#bkPill{position:fixed;left:14px;right:14px;bottom:calc(172px + var(--safe-b));z-index:5;padding:14px 16px 12px;border-radius:14px;background:#fff;border:1px solid var(--hair);box-shadow:0 10px 30px rgba(0,0,0,.12);animation:rise var(--t-move) var(--ease-out) both}
+body:not(.sp) #keepPill,body:not(.sp) #bkPill{left:auto;right:calc(22px + var(--safe-r));bottom:calc(72px + var(--safe-b));width:360px}
+#keepPill p,#bkPill p{font-size:14px;line-height:1.6;color:var(--ink);margin:0 0 10px}
+#keepPill p b{font-size:15px;font-weight:700}
+#keepPill .acts,#bkPill .acts{display:flex;gap:8px;flex-wrap:wrap}
+#keepPill .btn,#bkPill .btn{min-height:44px;font-size:13px}
+body.first #bkPill,body.sheet-open #bkPill,body.wsheet-open #bkPill,body.drawer-open #bkPill,body.rec #bkPill,
+body.first #keepPill,body.sheet-open #keepPill,body.wsheet-open #keepPill,body.drawer-open #keepPill,body.rec #keepPill{display:none}   /* going up: the path at the top (日本 / 神奈川県 / …) */
 body.sp.rec #bLog{display:none}   /* on a walk: where am I, and ＋ */
 #crumb button{font-size:12px}
 .pill{font:10px/1 var(--mono);letter-spacing:.12em;padding:8px 11px 7px;border:1px solid var(--hair);background:rgba(255,255,255,.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:999px;transition:border-color var(--ui),background var(--ui),color var(--ui)}
@@ -724,6 +727,16 @@ body.rec .brand i{animation:pulse 1.6s infinite}
 #ig .igacts .ghost:hover{background:var(--ink);color:#fff}
 .rule .rl{order:2;font:9px/1 var(--mono);letter-spacing:.1em;color:var(--ink);border:1px solid var(--ink);border-radius:999px;padding:5px 8px 4px;transition:background var(--ui),color var(--ui)}
 .steps{margin:14px 0 2px 20px;font-size:13px;line-height:1.75;color:#333}
+/* v2.25.0 記録を守る: whether this device keeps the records, first in 設定 */
+#mSafe{font-size:14px;line-height:1.6;padding:10px 12px;border-radius:10px;margin:4px 0 12px;background:#f1f0ec;color:var(--ink)}
+#mSafe.warn{background:#fff1e8}
+#mSafe b{font-weight:700}
+#mSafe .go{display:inline-block;margin-top:4px;min-height:44px;font-size:14px;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+#a2hsBox .steps{margin-top:8px}
+#a2hsBox .anote{font-size:13px;line-height:1.7;color:#55554f;margin:6px 0 4px}
+#a2hsBox.flash{animation:keepflash 1.6s ease-out}
+@keyframes keepflash{0%,30%{background:#fff1e8}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){#a2hsBox.flash{animation:none}}
 .steps li{margin:6px 0;padding-left:2px}
 .steps b{font-weight:600}
 .steps li.note{list-style:none;margin-left:-20px;font-size:12px;color:var(--mute)}
