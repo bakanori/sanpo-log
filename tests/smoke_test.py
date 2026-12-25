@@ -155,6 +155,24 @@ async def app(b, phone, base):
       return a; }""")
     ok = r[:3] == [True, True, True] and r[3] == [True, True, 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'] and r[4] is False and r[5].startswith('この日のことが、まだ')
     check(f'{tag}: the words say what happens — photos (alone / in a group), この日のことが、まだ; ✓ 行った is a state once there are memos', ok, r)
+    # v2.25.0 記録を守る: on an iPhone in the browser, the home-screen card comes (twice at most), 設定 says whether the records are kept
+    r = await m.evaluate("""async () => { const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+      const ua0 = Object.getOwnPropertyDescriptor(navigator, 'userAgent'); Object.defineProperty(navigator, 'userAgent', { get: () => IOS, configurable: true });
+      const kept0 = kept; kept = false; localStorage.removeItem('sanpo-keep'); keepTries = 99; const a = [];
+      const tidy = () => ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id)); tidy(); $('#okPill').hidden = true; $('#bkPill').hidden = true;
+      await new Promise(r => setTimeout(r, 1200)); $('#keepPill').hidden = true; localStorage.removeItem('sanpo-keep');
+      keepPill(); a.push([!$('#keepPill').hidden, $('#keepTxt').textContent.includes('7日開かない間に'), [...$('#keepPill').querySelectorAll('button')].every(b => b.getBoundingClientRect().height >= 44)]);
+      $('#keepLater').click(); a.push($('#keepPill').hidden);
+      keepPill(); a.push($('#keepPill').hidden);   // not again at once
+      localStorage.setItem('sanpo-keep', JSON.stringify({ n: 1, at: launches - 3 })); keepPill(); a.push(!$('#keepPill').hidden);   // three openings later: once more
+      $('#keepGo').click(); await new Promise(r => setTimeout(r, 700));
+      a.push([$('#modal').classList.contains('open'), !$('#a2hsBox').hidden, $('#mSafe').classList.contains('warn'), $('#a2hsSteps').children.length, $('#a2hsBox').getBoundingClientRect().top < innerHeight]);
+      closePanel('modal'); await new Promise(r => setTimeout(r, 1100)); a.push($('#keepPill').hidden);   // never a third time
+      Object.defineProperty(navigator, 'standalone', { get: () => true, configurable: true }); safeText(); a.push($('#mSafe').textContent.startsWith('✓ この端末の記録は、守られています'));
+      delete navigator.standalone; if (ua0) Object.defineProperty(navigator, 'userAgent', ua0); else delete navigator.userAgent;
+      kept = kept0; keepTries = 0; return a; }""")
+    ok = r[0] == [True, True, True] and r[1:4] == [True, True, True] and r[4] == [True, True, True, 3, True] and r[5] is True and r[6] is True
+    check(f'{tag}: 記録を守る — the home-screen card comes twice at most; 設定 says whether the records are kept', ok, r)
     await m.evaluate("""async () => { const px = 'data:image/jpeg;base64,/9j/4AAQ'; for (const id of ['ttesta1', 'ttestb2']) await Thumbs.put(id, px, false, px);
       Store.putNote({ id: 'old1', k: D.towns['14204'][3].k, d: '2025-01-01', t: '昔', im: ['ttesta1', 'ttestb2'] }); $('#bkPill').hidden = true; await backupPill(); }"""); await m.wait_for_timeout(400)
     check(f'{tag}: the backup card appears when photos wait', await m.evaluate("() => !$('#bkPill').hidden && $('#bkTxt').textContent.includes('2枚')"))
