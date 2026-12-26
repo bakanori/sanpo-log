@@ -35,6 +35,10 @@ button{background:none;border:0;cursor:pointer}
 .hidden{opacity:0!important;pointer-events:none!important}
 #hover{fill:rgba(20,20,20,.05);stroke:var(--ink);stroke-width:1.4;pointer-events:none}
 #selp{fill:none;stroke:var(--ink);stroke-width:2.2;pointer-events:none}
+#nextFill{fill:rgba(255,79,0,.1);stroke:none;pointer-events:none;animation:nfade .6s both}   /* 次は、となりの町 (v2.27.0) */
+#nextEdge{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:4 3;pointer-events:none;animation:nfade .6s both}
+@keyframes nfade{from{opacity:0}}
+body.rec #nextFill,body.rec #nextEdge,body.replaying #nextFill,body.replaying #nextEdge{display:none}
 #inset{fill:none;stroke:#b5b5ae;stroke-width:.6;stroke-dasharray:2 3;pointer-events:none;transition:opacity .4s}
 #gLabel{pointer-events:none;transition:opacity var(--ui)}
 #gLabel text{fill:var(--ink);paint-order:stroke;stroke:rgba(255,255,255,.92);stroke-linejoin:round;font-family:var(--sans);text-anchor:middle;dominant-baseline:central}
@@ -116,7 +120,16 @@ body:not(.sp) #keepPill,body:not(.sp) #bkPill{left:auto;right:calc(22px + var(--
 #keepPill .acts,#bkPill .acts{display:flex;gap:8px;flex-wrap:wrap}
 #keepPill .btn,#bkPill .btn{min-height:44px;font-size:13px}
 body.first #bkPill,body.sheet-open #bkPill,body.wsheet-open #bkPill,body.drawer-open #bkPill,body.rec #bkPill,
-body.first #keepPill,body.sheet-open #keepPill,body.wsheet-open #keepPill,body.drawer-open #keepPill,body.rec #keepPill{display:none}   /* going up: the path at the top (日本 / 神奈川県 / …) */
+body.first #keepPill,body.sheet-open #keepPill,body.wsheet-open #keepPill,body.drawer-open #keepPill,body.rec #keepPill{display:none}
+#nextCard{position:fixed;left:14px;right:14px;bottom:calc(172px + var(--safe-b));z-index:5;padding:0 16px 4px;border-radius:14px;background:#fff;border:1px solid var(--hair);box-shadow:0 10px 30px rgba(0,0,0,.12);animation:rise var(--t-move) var(--ease-out) both}
+body:not(.sp) #nextCard{left:auto;right:calc(22px + var(--safe-r));bottom:calc(72px + var(--safe-b));width:340px}
+#nextCard .hd{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:13px;color:var(--mute);letter-spacing:.04em}
+#nextX{width:44px;height:44px;margin-right:-14px;font-size:20px;line-height:1;color:var(--mute)}
+#nextList .nx{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;border-top:1px solid var(--hair);text-align:left}
+#nextList .nx b{font-size:15px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nextList .nx span{font:13px var(--mono);color:var(--mute);white-space:nowrap}
+body.first #nextCard,body.sheet-open #nextCard,body.wsheet-open #nextCard,body.drawer-open #nextCard,body.rec #nextCard,body.replaying #nextCard,
+body:has(#hlbar.on) #nextCard,body:has(#keepPill:not([hidden])) #nextCard,body:has(#bkPill:not([hidden])) #nextCard,body:has(#okPill:not([hidden])) #nextCard{display:none}   /* the other cards come first */   /* going up: the path at the top (日本 / 神奈川県 / …) */
 body.sp.rec #bLog{display:none}   /* on a walk: where am I, and ＋ */
 #crumb button{font-size:12px}
 .pill{font:12px/1 var(--mono);letter-spacing:.12em;padding:8px 11px 7px;border:1px solid var(--hair);background:rgba(255,255,255,.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:999px;transition:border-color var(--ui),background var(--ui),color var(--ui)}
@@ -965,3 +978,13 @@ body.sp:has(#hlbar.on) #keepPill,body.sp:has(#hlbar.on) #bkPill{bottom:calc(236p
 .li,.tagrow{min-height:44px}
 #ghWrap>summary,.mpaste>summary{padding-top:16px;padding-bottom:16px}
 .card .ver a,.card small a{display:inline-block;padding:14px 0;margin:-14px 0}
+/* PC (v2.27.0): ＋ in the corner, the row 日本 · ノート · 設定 beside it (＋ was on top of 設定), the cards above both */
+body:not(.sp) #tools{right:calc(106px + var(--safe-r));bottom:calc(45px + var(--safe-b))}
+body:not(.sp):is(.sheet-open,.wsheet-open,.drawer-open) #tools{right:566px}
+body:not(.sp) #okPill,body:not(.sp) #keepPill,body:not(.sp) #bkPill,body:not(.sp) #nextCard{bottom:calc(110px + var(--safe-b))}
+@media (max-height:520px) and (min-width:721px){
+  body:not(.sp) #tools{right:calc(94px + var(--safe-r));bottom:calc(40px + var(--safe-b))}
+  body:not(.sp):is(.sheet-open,.wsheet-open,.drawer-open) #fab{right:calc(min(420px,50vw) + 28px)}
+  body:not(.sp):is(.sheet-open,.wsheet-open,.drawer-open) #tools{right:calc(min(420px,50vw) + 94px)}
+  body:not(.sp) #okPill,body:not(.sp) #keepPill,body:not(.sp) #bkPill,body:not(.sp) #nextCard{bottom:calc(96px + var(--safe-b))}
+}
