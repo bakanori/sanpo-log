@@ -72,6 +72,15 @@ final class IPhoneCheck: XCTestCase {
             note("closed a Safari tip"); Thread.sleep(forTimeInterval: 0.8)
         }
     }
+    /// The first of these that can be pressed now (a page keeps hidden copies of some buttons).
+    @MainActor func ready(_ web: XCUIElement, _ pred: String, timeout: Double) -> XCUIElement? {
+        let q = web.descendants(matching: .any).matching(NSPredicate(format: pred)), end = Date().addingTimeInterval(timeout)
+        repeat {
+            for e in q.allElementsBoundByIndex where e.exists && e.isHittable { return e }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < end
+        return nil
+    }
     @MainActor func label(_ web: XCUIElement, _ pred: String) -> XCUIElement {
         web.descendants(matching: .any).matching(NSPredicate(format: pred)).firstMatch
     }
@@ -101,24 +110,25 @@ final class IPhoneCheck: XCTestCase {
         // 2. いまいる町を、ぬる → location → the town's city opens, いま ここ
         go.tap()
         answer([safari, springboard], for: 6)
-        let setting = label(web, "label BEGINSWITH '設定'"), rec = label(web, "label == 'さんぽの道のりを記録する'")
-        if !rec.waitForExistence(timeout: 25) { shot("city_not_open"); dump(safari, "safari_city") }
-        XCTAssertTrue(rec.exists, "the city map did not open (no さんぽ button)")
-        Thread.sleep(forTimeInterval: 3); closeTips()
-        shot("safari_here")
-        let card = web.buttons["あとで"]
-        note("Safari: city map; ホーム画面に、置きましょう card: \(card.exists)")
-        if card.exists && card.isHittable { card.tap(); Thread.sleep(forTimeInterval: 1) }
+        // the town's own page opens (its name, 行った): a photo, then × — the map with いま ここ
+        if let x = ready(web, "label == '閉じる'", timeout: 25) {
+            Thread.sleep(forTimeInterval: 2); shot("safari_town"); note("Safari: the town's page opened")
+            x.tap(); Thread.sleep(forTimeInterval: 1.5)
+        } else { shot("town_not_open"); dump(safari, "safari_town"); XCTFail("the town's page did not open") }
+        let setting = label(web, "label BEGINSWITH '設定'")
+        let rec = ready(web, "label == 'さんぽの道のりを記録する'", timeout: 20)
+        closeTips(); Thread.sleep(forTimeInterval: 1); shot("safari_here")
+        if let card = ready(web, "label == 'あとで'", timeout: 1) { note("Safari: a card is out (あとで)"); card.tap(); Thread.sleep(forTimeInterval: 1) }
 
         // 3. さんぽ: a walk of about 600 m — いま ここ and the line follow
-        if rec.exists && rec.isHittable {
+        if let rec = rec {
             rec.tap(); answer([safari, springboard], for: 3)
             for (i, p) in route.enumerated() {
                 put(p); Thread.sleep(forTimeInterval: 1.6)
                 if i == 0 || i == route.count / 2 || i == route.count - 1 { shot("walk_\(i)") }
             }
             note("さんぽ: walked \(route.count) points")
-        } else { note("さんぽ button not found"); dump(safari, "safari_walk"); XCTFail("no さんぽ button") }
+        } else { note("さんぽ button not found"); dump(safari, "safari_walk"); XCTFail("no さんぽ button on the map") }
 
         // 4. fingers: pinch the map in, then drag it — the map moves, the page itself must not zoom or scroll
         let f0 = frame(setting), s0 = scale(web)
@@ -144,30 +154,34 @@ final class IPhoneCheck: XCTestCase {
         guard let found = webApp() else { shot("app_not_found"); dump(springboard, "springboard_app"); XCTFail("the home-screen app was not found"); return }
         let (wa, wid) = found
         note("home-screen app runs as: \(wid)")
-        let wweb = wa.webViews.firstMatch, wgo = wweb.buttons["いまいる町を、ぬる"]
-        if wgo.waitForExistence(timeout: 30) {
+        let wweb = wa.webViews.firstMatch
+        if let wgo = ready(wweb, "label == 'いまいる町を、ぬる'", timeout: 30) {
             Thread.sleep(forTimeInterval: 1.5); shot("app_first")
             wgo.tap(); answer([wa, springboard], for: 6)
-            _ = label(wweb, "label == 'さんぽの道のりを記録する'").waitForExistence(timeout: 25); Thread.sleep(forTimeInterval: 3)
+            if let x = ready(wweb, "label == '閉じる'", timeout: 25) { Thread.sleep(forTimeInterval: 2); shot("app_town"); x.tap(); Thread.sleep(forTimeInterval: 1.5) }
         } else { note("app: its first screen did not come"); dump(wa, "webapp_first") }
-        shot("app_here")
-        let ws = label(wweb, "label BEGINSWITH '設定'"), walk = label(wweb, "label == 'さんぽの道のりを記録する'")
-        let notch = screen.height >= 812, top: CGFloat = notch ? 44 : 20, bottom: CGFloat = notch ? 21 : 0
-        if ws.exists && walk.exists {
+        let ws = ready(wweb, "label BEGINSWITH '設定'", timeout: 10), walk = ready(wweb, "label == 'さんぽの道のりを記録する'", timeout: 10)
+        Thread.sleep(forTimeInterval: 1); shot("app_here")
+        // the safe areas: the status bar (Dynamic Island 59 pt, notch 47, none 20) and the home bar (34 pt on a phone without a home button)
+        let island = screen.height >= 852, notch = screen.height >= 812
+        let top: CGFloat = island ? 59 : (notch ? 47 : 20), bottom: CGFloat = notch ? 34 : 0
+        if let ws = ws, let walk = walk {
             note("app: 設定 top \(Int(ws.frame.minY)) (status bar ends ≈ \(Int(top))), さんぽ bottom \(Int(walk.frame.maxY)) of \(Int(screen.height)) (home bar ≈ \(Int(bottom)))")
             XCTAssertGreaterThanOrEqual(ws.frame.minY, top, "設定 is under the status bar / notch")
             XCTAssertLessThanOrEqual(walk.frame.maxY, screen.height - bottom, "さんぽ is under the home bar")
-        } else { note("app: 設定 / さんぽ not found"); dump(wa, "webapp") }
+        } else { note("app: 設定 / さんぽ not found on the map"); dump(wa, "webapp"); XCTFail("the home-screen app's map did not come") }
     }
 
     @MainActor func webApp() -> (XCUIApplication, String)? {
-        for _ in 0..<20 {
-            for id in ["com.apple.webapp", "com.apple.WebSheet", "com.apple.mobilesafari.webapp", "com.apple.mobilesafari"] {
+        let ids = ["com.apple.webapp", "com.apple.WebSheet", "com.apple.mobilesafari.webapp"]
+        for _ in 0..<30 {
+            for id in ids {
                 let a = XCUIApplication(bundleIdentifier: id)
-                if a.state == .runningForeground && a.webViews.count > 0 { return (a, id) }
+                if a.state == .runningForeground && a.webViews.firstMatch.waitForExistence(timeout: 2) { return (a, id) }
             }
             Thread.sleep(forTimeInterval: 1)
         }
+        note("apps: " + ids.map { "\($0)=\(XCUIApplication(bundleIdentifier: $0).state.rawValue)" }.joined(separator: " "))
         return nil
     }
 
