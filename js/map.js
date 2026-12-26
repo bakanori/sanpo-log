@@ -49,6 +49,7 @@ function applyView() {
   const w = W * V.s, h = H * V.s;
   svg.setAttribute('viewBox', `${V.cx - w / 2} ${V.cy - h / 2} ${w} ${h}`);
   sizeDots(); drawGrid(); drawScale();
+  if (typeof placeHere === 'function') placeHere();   // いま ここ moves with the map
 }
 /* dots are zero-length strokes; their size is set in map units here (some mobile browsers ignore
    non-scaling-stroke for them and would draw them huge). [PC px, phone px] */
@@ -417,6 +418,7 @@ function drawLabels() {
   else if (townData) items = townData.towns.map(t => ({ n: t.n, lp: t.pts[0], bb: t.bb, v: visK(t.k), c: GR.showing() && GX.own.has(t.k) ? GR.color(GX.own.get(t.k)) : null, dy: -1 }));
   const placed = [];
   const x0 = -40, y0 = -20, x1 = W + 40, y1 = H + 20;
+  if (typeof me !== 'undefined' && me) { const [hx, hy] = toScreen(me.x, me.y); placed.push([hx - 52, hy - 46, hx + 52, hy + 9]); }   // いま ここ and its dot: names keep clear
   if (S.level === 'muni' && townData && Rail.mc === townData.mc && Rail.sts.length && Rail.near()) {   // 駅 first: few, and they tell where you are
     const fz = 12, seen = [];
     for (const s of Rail.sts) {
