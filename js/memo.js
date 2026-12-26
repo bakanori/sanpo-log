@@ -326,14 +326,17 @@ function okaeri(d, nm) {   // おかえり: the day's own page, with a welcome o
   fresh.slice(0, 12).forEach((k, i) => setTimeout(() => burst(k), 700 + i * 380));
   if (nm) setTimeout(() => shopAddDlg(d, nm), 500);   // came back from the map app with a shop
 }
-function okaeriPill() {   // in the evening of a day with something written: a quiet way in
+function okaeriPill() {   // in the evening of a day with something written: a quiet way in (one of Notice's cards; true when it came out)
+  const on = okaeriOn();
+  if (on) $('#okPill').hidden = false;
+  return on;
+}
+function okaeriOn() {
   let seen = ''; try { seen = localStorage.getItem('sanpo-okaeri') || ''; } catch (e) {}
   const d = today(), has = (IX.byDate.get(d) || []).length || ((Store.walks.get(d) || {}).trk);
-  $('#okPill').hidden = !(has && new Date().getHours() >= 16 && seen !== d && !Rec.st && !document.body.classList.contains('first'));
+  return !!(has && new Date().getHours() >= 16 && seen !== d && !Rec.st && !document.body.classList.contains('first'));
 }
 $('#okPill').onclick = () => okaeri(today());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) okaeriPill(); });
-setTimeout(okaeriPill, 2500);
 async function saveThumbs(ds) { const ids = []; for (const o of ds) { const id = Thumbs.newId(); await Thumbs.put(id, o.d || o, false, o.s); ids.push(id); } return ids; }
 function tagChips(tags) {
   const f = document.createDocumentFragment();
