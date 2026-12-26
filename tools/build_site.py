@@ -5,6 +5,7 @@ Downloads the public source data, turns it into small per-prefecture files under
 and copies the page itself.
   - City/prefecture outlines: smartnews-smri/japan-topography (MLIT 国土数値情報 行政区域, simplified)
   - Town points: geolonia/japanese-addresses (CC BY 4.0)
+  - Railways and stations: MLIT 国土数値情報 鉄道 (N02, 令和6年), as JSON by antfu/mlit-json (v2.29.0)
 """
 import json, csv, collections, math, os, sys, shutil, urllib.request, time
 
@@ -215,6 +216,73 @@ jfile = {'type': 'Topology', 'transform': ptopo['transform'], 'arcs': ptopo['arc
          'objects': {'p': {'type': 'GeometryCollection', 'geometries': geoms}}, 'P': summary}
 json.dump(jfile, open(f'{OUT}/japan.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print(stats, file=sys.stderr)
+
+# ---- railways and stations (v2.29.0): one small file per prefecture, drawn only inside the city you open.
+# 国土数値情報「鉄道データ」(N02, 令和6年, 国土交通省) — the same data as JSON, pinned to one commit.
+RAIL = 'https://raw.githubusercontent.com/antfu/mlit-json/8e19627dc5db492ea4a3d9fd8501d5ccb862ef28/data/'
+SUBWAY = {'東京地下鉄', '大阪市高速電気軌道', '名古屋市', '札幌市', '横浜市', '福岡市', '京都市', '神戸市', '仙台市'}
+def underground(a):   # subways: dotted on the map (you can't walk along them)
+    return (a['operator'] in SUBWAY and a['type'] != 24) or (a['operator'] == '東京都' and a['type'] == 12)
+
+def simplify(pts, eps):   # Douglas-Peucker, without recursion
+    if len(pts) < 3: return pts
+    keep = [False] * len(pts); keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (x0, y0), (x1, y1) = pts[a], pts[b]; dx, dy = x1 - x0, y1 - y0; L = math.hypot(dx, dy) or 1e-12
+        dm, im = 0, 0
+        for i in range(a + 1, b):
+            d = abs(dy * (pts[i][0] - x0) - dx * (pts[i][1] - y0)) / L
+            if d > dm: dm, im = d, i
+        if dm > eps: keep[im] = True; stack += [(a, im), (im, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+secs = json.load(open(fetch(RAIL + 'sections.json', os.path.join(DL, 'rail_sections.json')), encoding='utf-8'))
+stns = json.load(open(fetch(RAIL + 'stations.json', os.path.join(DL, 'rail_stations.json')), encoding='utf-8'))
+GC = 0.05   # where each prefecture is: the boxes of its cities, on a grid
+cells = collections.defaultdict(list)
+for pc, pname, names in pref_meta:
+    for c in names:
+        xs = [x for poly in muni_geo.get(c, []) for r in poly for x, y in r]; ys = [y for poly in muni_geo.get(c, []) for r in poly for x, y in r]
+        if not xs: continue
+        bb = (min(xs) - .004, min(ys) - .004, max(xs) + .004, max(ys) + .004)
+        for gx in range(math.floor(bb[0] / GC), math.floor(bb[2] / GC) + 1):
+            for gy in range(math.floor(bb[1] / GC), math.floor(bb[3] / GC) + 1):
+                cells[(gx, gy)].append((pc, bb))
+def prefs_at(x, y):
+    return {pc for pc, b in cells.get((math.floor(x / GC), math.floor(y / GC)), ()) if b[0] <= x <= b[2] and b[1] <= y <= b[3]}
+rail = collections.defaultdict(lambda: {'l': [], 's': []})
+for a in secs:
+    pcs = set()
+    for x, y in a['coordinates']: pcs |= prefs_at(x, y)
+    if not pcs: continue
+    pts = simplify([(round(x, 5), round(y, 5)) for x, y in a['coordinates']], 0.00006)   # ~6 m
+    for pc in pcs: rail[pc]['l'].append((1 if underground(a) else 0, pts))
+groups = collections.defaultdict(list)   # one dot per name and place (each line has its own station; within ~300 m they are one)
+for st in stns:
+    for g in groups[st['name']]:
+        if abs(g[0] / g[2] - st['lng']) < .0035 and abs(g[1] / g[2] - st['lat']) < .0028: g[0] += st['lng']; g[1] += st['lat']; g[2] += 1; break
+    else: groups[st['name']].append([st['lng'], st['lat'], 1])
+for name, lst in groups.items():
+    for x, y, n in lst:
+        for pc in prefs_at(x / n, y / n): rail[pc]['s'].append((name, x / n, y / n))
+rsize = 0
+for pc, r in rail.items():   # integers of 1/100000 degree from a corner; each line: its first point, then steps
+    xs = [p[0] for _, pts in r['l'] for p in pts] + [q[1] for q in r['s']]; ys = [p[1] for _, pts in r['l'] for p in pts] + [q[2] for q in r['s']]
+    x0, y0 = math.floor(min(xs) * 100) / 100, math.floor(min(ys) * 100) / 100
+    L = []
+    for k, pts in r['l']:
+        e, px, py = [k], None, None
+        for x, y in pts:
+            ix, iy = round((x - x0) * 1e5), round((y - y0) * 1e5)
+            e += [ix, iy] if px is None else [ix - px, iy - py]
+            px, py = ix, iy
+        L.append(e)
+    S = [[n, round((x - x0) * 1e5), round((y - y0) * 1e5)] for n, x, y in r['s']]
+    body = json.dumps({'o': [x0, y0], 'l': L, 's': S}, ensure_ascii=False, separators=(',', ':'))
+    open(f'{OUT}/r{pc}.json', 'w', encoding='utf-8').write(body); rsize += len(body.encode())
+print('rail', len(rail), 'prefectures', round(rsize / 1e6, 2), 'MB', file=sys.stderr)
 
 
 # wrap each data file as a script (so the page also works when opened from disk)
