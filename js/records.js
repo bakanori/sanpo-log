@@ -7,7 +7,7 @@
 'use strict';
 
 /* ---------- records: places · notes · walks (+ tags) ----------
-   place : { n: name, l: full label, ll:[lng,lat], v: visited flag, u }
+   place : { n: name, l: full label, ll:[lng,lat], v: visited flag, h: 家の町 (never to a group), u }
    note  : { id, k: place key, d:'YYYY-MM-DD', at:'HH:MM', t: memo, x: detail, p:[photo urls], loc:[lat,lng,acc], s:{n,a,u} shop, tags:[], u }
    walk  : { d, title, sum, tags:[], u }   — one walk = one day, made from that day's notes
    Everything lives in one JSON object; a server can later store the same three tables. */
@@ -22,6 +22,7 @@ const uniq = a => [...new Set(a.filter(Boolean))];
 function cleanPlace(r) {
   const o = { n: String(r.n || ''), l: String(r.l || ''), v: !!r.v, u: +r.u || 0 };
   if (Array.isArray(r.ll) && r.ll.length === 2 && r.ll.every(v => Number.isFinite(+v))) o.ll = r.ll.map(Number);
+  if (r.h) o.h = 1;   // 家の町 (v2.28.0)
   return o;
 }
 function cleanNote(x) {
@@ -111,6 +112,7 @@ const Store = {
     this.places.set(k, pl); return pl;
   },
   setVisited(k, v) { const pl = this.ensurePlace(k) || cleanPlace({}); this.places.set(k, { ...pl, v: !!v, u: Date.now() }); this.commit(); },
+  setHome(k, on) { const pl = this.ensurePlace(k) || cleanPlace({}), o = { ...pl, u: Date.now() }; if (on) o.h = 1; else delete o.h; this.places.set(k, o); this.commit(); },
   setVisitedMany(keys) { for (const k of keys) { const pl = this.ensurePlace(k); if (pl && !pl.v) this.places.set(k, { ...pl, v: true, u: Date.now() }); } this.commit(); },
   putNote(n) { this.ensurePlace(n.k); this.notes.set(n.id, cleanNote({ ...n, u: Date.now() })); this.commit(); },
   delNote(id) { this.notes.delete(id); this.deleted.set('n:' + id, Date.now()); this.commit(); },
@@ -148,6 +150,7 @@ function reindex() {
   IX = { byPlace, byDate, tagN, visited, raw };
 }
 const isV = k => IX.visited.has(k);
+const isHome = k => { const p = Store.places.get(k); return !!(p && p.h); };   // 家の町: kept out of every group (v2.28.0)
 const within = (parent, k) => k !== parent && (parent[0] === 'p' ? k.slice(1, 3) === parent.slice(1) : parent[0] === 'm' ? k[0] === 't' && k.slice(1, 6) === parent.slice(1) : false);
 function placeInfo(k) {
   const pc = k.slice(1, 3), P = D.prefInfo[pc];
