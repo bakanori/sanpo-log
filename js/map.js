@@ -52,7 +52,7 @@ function applyView() {
 }
 /* dots are zero-length strokes; their size is set in map units here (some mobile browsers ignore
    non-scaling-stroke for them and would draw them huge). [PC px, phone px] */
-const DOT_PX = { tDots: [2.4, 1.8], routeRing: [13, 9], routeDots: [8, 5.5], pinRing: [14, 10], pin: [9, 6], meRing: [17, 12], meCore: [11, 7.5], mkr: [10, 7], mk: [6, 4] };
+const DOT_PX = { tDots: [2.4, 1.8], railStR: [10, 8.5], railSt: [6, 5], routeRing: [13, 9], routeDots: [8, 5.5], pinRing: [14, 10], pin: [9, 6], meRing: [17, 12], meCore: [11, 7.5], mkr: [10, 7], mk: [6, 4] };
 const dotW = id => DOT_PX[id][W < 720 || H < 520 ? 1 : 0] * V.s;
 let dotEls;
 function sizeDots() {
@@ -165,7 +165,7 @@ function renderMunis(pc) {
 function clearTowns() {
   $('#gCells').textContent = ''; $('#tBorder').removeAttribute('d'); $('#tDots').removeAttribute('d');
   $('#muniEdge').removeAttribute('d'); $('#clipPath').removeAttribute('d');
-  $('#nextFill').removeAttribute('d'); $('#nextEdge').removeAttribute('d');
+  $('#nextFill').removeAttribute('d'); $('#nextEdge').removeAttribute('d'); Rail.clear();
   townNodes = []; townData = null;
 }
 function renderTowns(mc) {
@@ -231,7 +231,51 @@ function renderTowns(mc) {
   g.appendChild(frag);
   $('#tBorder').setAttribute('d', bd);
   $('#tDots').setAttribute('d', dots);
+  Rail.show(mc);
 }
+
+/* ---------- 線路と駅 (v2.29.0) ----------
+   国土数値情報「鉄道データ」(国土交通省, 令和6年), one small file a prefecture. Only on a city's map and only inside
+   that city (the towns' clip): lines on the ground in gray, subways dotted (you can't walk along them), stations as
+   small white dots, their names when you come close (about 500 m on the scale). None of it can be pressed. */
+const Rail = {
+  P: {}, mc: null, sts: [],
+  async load(pc) {
+    if (this.P[pc]) return this.P[pc];
+    let f; try { f = await loadData('r' + pc); } catch (e) { return null; }   // offline before it was ever kept: no lines
+    const oki = pc === '47', [x0, y0] = f.o;
+    const lines = f.l.map(e => {
+      const pts = [], bb = [Infinity, Infinity, -Infinity, -Infinity];
+      let ix = 0, iy = 0;
+      for (let i = 1; i < e.length; i += 2) {
+        ix = i === 1 ? e[1] : ix + e[i]; iy = i === 1 ? e[2] : iy + e[i + 1];
+        const p = proj(x0 + ix / 1e5, y0 + iy / 1e5, oki); pts.push(p);
+        bb[0] = Math.min(bb[0], p[0]); bb[1] = Math.min(bb[1], p[1]); bb[2] = Math.max(bb[2], p[0]); bb[3] = Math.max(bb[3], p[1]);
+      }
+      return { u: e[0], pts, bb };
+    });
+    const sts = f.s.map(([n, x, y]) => { const p = proj(x0 + x / 1e5, y0 + y / 1e5, oki); return { n, x: p[0], y: p[1] }; });
+    return (this.P[pc] = { lines, sts });
+  },
+  async show(mc) {
+    this.clear(); this.mc = mc;
+    const R = await this.load(mc.slice(0, 2)), F = D.muni[mc];
+    if (this.mc !== mc || !R || !F || !townData || townData.mc !== mc) return;
+    const M = F.bb, m = .05, near = b => b[0] < M[2] + m && b[2] > M[0] - m && b[1] < M[3] + m && b[3] > M[1] - m;
+    const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + f3(p[0]) + ' ' + f3(p[1])).join('');
+    let up = '', down = '', dots = '';
+    for (const l of R.lines) if (near(l.bb)) { if (l.u) down += path(l.pts); else up += path(l.pts); }
+    this.sts = R.sts.filter(s => (F.parts || []).some(q => s.x >= q.bb[0] && s.x <= q.bb[2] && s.y >= q.bb[1] && s.y <= q.bb[3] && inside([s.x, s.y], q.ring)));
+    this.sts.forEach(s => { dots += `M${f3(s.x)} ${f3(s.y)}h0`; });
+    for (const [id, d] of [['#railSub', down], ['#railHalo', up], ['#railLine', up], ['#railStR', dots], ['#railSt', dots]]) if (d) $(id).setAttribute('d', d);
+    settle();   // the stations' names
+  },
+  clear() { this.mc = null; this.sts = []; ['#railSub', '#railHalo', '#railLine', '#railStR', '#railSt'].forEach(id => $(id).removeAttribute('d')); },
+  near() {   // close enough for names: under ~8 m a pixel (the 500 m scale)
+    const t = townData && townData.towns[0]; if (!t) return false;
+    return V.s * 1113.2 * Math.cos(t.ll[1] * Math.PI / 180) < 8;
+  }
+};
 
 /* ripple: children appear outward from the click point */
 function ripple(nodes, feats) {
@@ -373,6 +417,21 @@ function drawLabels() {
   else if (townData) items = townData.towns.map(t => ({ n: t.n, lp: t.pts[0], bb: t.bb, v: visK(t.k), c: GR.showing() && GX.own.has(t.k) ? GR.color(GX.own.get(t.k)) : null, dy: -1 }));
   const placed = [];
   const x0 = -40, y0 = -20, x1 = W + 40, y1 = H + 20;
+  if (S.level === 'muni' && townData && Rail.mc === townData.mc && Rail.sts.length && Rail.near()) {   // 駅 first: few, and they tell where you are
+    const fz = 12, seen = [];
+    for (const s of Rail.sts) {
+      const [sx, sy] = toScreen(s.x, s.y);
+      if (sx < -10 || sx > W || sy < 0 || sy > H) continue;
+      if (seen.some(q => q.n === s.n && Math.hypot(q.x - sx, q.y - sy) < 160)) continue;   // the same station on another line
+      const nm = s.n + '駅', tw = nm.length * fz * 1.02 + 2, left = sx + 9 + tw > W - 4;   // no room on the right: on the left of the dot
+      const r = left ? [sx - 9 - tw, sy - fz / 2 - 2, sx - 7, sy + fz / 2 + 2] : [sx + 7, sy - fz / 2 - 2, sx + 9 + tw, sy + fz / 2 + 2];
+      if (r[0] < 4 || placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue;
+      placed.push(r); seen.push({ n: s.n, x: sx, y: sy });
+      const [wx, wy] = toWorld(left ? sx - 9 : sx + 9, sy);
+      const t = el('text', { x: wx, y: wy, 'font-size': fz * V.s, 'stroke-width': 3.5 * V.s, class: left ? 'st l' : 'st' });
+      t.textContent = nm; g.appendChild(t);
+    }
+  }
   items.sort((a, b) => (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]) - (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]));
   let count = 0;
   for (const it of items) {
