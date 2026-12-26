@@ -226,6 +226,23 @@ async def app(b, phone, base):
       return a; }""")
     ok = r[0] == [True] * 5 and r[1][:2] == [True, True] and r[1][2] == 'none' and r[2] == 'none' and r[3] == [True, True] and r[4] is True
     check(f'{tag}: 次は、となりの町 — the not-yet towns that touch a walked one (3 at most), dotted; one press opens it; not on a walk; × puts it away until one more town', ok, r)
+    # v2.29.0 線路と駅: only on the map of a city, only inside it — lines, stations; their names when close; nothing to press
+    r = await m.evaluate("""async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id));
+      if (location.hash !== '#14204') { go('14204'); await wait(3000); }
+      flyTo(fitView(D.muni['14204'].bb), 10); await wait(700);
+      const a = [Rail.mc, !!$('#railLine').getAttribute('d'), Rail.sts.length > 3, getComputedStyle($('#railLine')).pointerEvents, getComputedStyle($('#railSt')).pointerEvents];
+      a.push(document.querySelectorAll('#gLabel text.st').length);   // the whole city: no names yet
+      const s = Rail.sts.find(x => x.n === '鎌倉') || Rail.sts[0];
+      flyTo({ cx: s.x, cy: s.y, s: V.s / 6 }, 10); await wait(700);
+      const names = [...document.querySelectorAll('#gLabel text.st')].map(t => t.textContent);
+      a.push(names.length > 0 && names.every(n => n.endsWith('駅')), names.includes('鎌倉駅'));
+      go('14'); await wait(2500);
+      a.push([Rail.mc, !!$('#railLine').getAttribute('d')]);
+      go('14204'); await wait(2500);
+      return a; }""")
+    check(f'{tag}: 線路と駅 — only on the map of a city: its lines and stations, names when close, nothing to press', r[:5] == ['14204', True, True, 'none', 'none'] and r[5] == 0 and r[6] and r[7] and r[8] == [None, False], r)
     # v2.28.0 月はじめのまとめ: early in a month, once — last month's days, new towns, memos; 「○月の町を見る」 lights them on the map
     r = await m.evaluate("""async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), T = D.towns['14204'], now = '2031-02-03';
@@ -254,6 +271,24 @@ async def app(b, phone, base):
       if (n) Store.delNote ? Store.delNote(n.id) : (Store.notes.delete(n.id), Store.commit());
       closePanel('sheet'); await wait(300); return a; }""")
     check(f'{tag}: ここ、だけ のこす — nothing written: the button says so, and keeps when and where; the memo reads ここに来た', r[0] == 'ここ、だけ のこす' and r[1] == 'のこす' and r[2][0] and r[2][1] == ['ここに来た'], r)
+    # v2.29.0 この写真だけ けす: looking at a photo of my memo, one press takes only that one off (the next comes); もどす puts it back
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+      const c = i => { const cv = document.createElement('canvas'); cv.width = 400; cv.height = 300; const g = cv.getContext('2d'); g.fillStyle = ['#a33', '#3a3', '#33a'][i]; g.fillRect(0, 0, 400, 300); return cv.toDataURL('image/jpeg', .8); };
+      const ids = await saveThumbs([c(0), c(1), c(2)]), k = D.towns['14204'][9].k;
+      Store.putNote({ id: 'pd1', k, d: today(), t: '三枚', im: ids, p: ['https://www.instagram.com/p/DAbc999xyz/'] });
+      IG.open(noteItems(Store.notes.get('pd1')), 1); await wait(300);
+      const a = [$('#igDel').hidden, $('#igDel').textContent];
+      $('#igDel').click(); await wait(400);
+      const n1 = Store.notes.get('pd1');
+      a.push([n1.im.join() === [ids[0], ids[2]].join(), n1.t, IG.list.length, IG.list[IG.i].img === ids[2], !!(await Thumbs.src(ids[1]))]);
+      $('#toast .tact').click(); await wait(400);
+      a.push([Store.notes.get('pd1').im.join() === ids.join(), !!(await Thumbs.src(ids[1])), IG.list.length]);
+      IG.open(noteItems(Store.notes.get('pd1')), 3); await wait(200); a.push($('#igDel').textContent); $('#igDel').click(); await wait(300);
+      a.push([(Store.notes.get('pd1').p || []).length, Store.notes.get('pd1').im.length]);
+      closePanel('ig', true); await Thumbs.del(Store.notes.get('pd1').im); Store.delNote('pd1'); await wait(200);
+      return a; }""")
+    ok = r[0] is False and r[1] == 'この写真だけ けす' and r[2] == [True, '三枚', 3, True, False] and r[3] == [True, True, 4] and r[4] == 'この写真をはずす' and r[5] == [0, 3]
+    check(f'{tag}: この写真だけ けす — one photo off its memo from the big view (the memo and the others stay), もどす puts it back; a post is taken off', ok, r)
     if not phone:   # v2.27.0: ＋ is no longer on top of 設定 (the row 日本 · ノート · 設定 sits beside it), with a page open too
         r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
           const look = () => { const f = $('#fab').getBoundingClientRect(); return ['#bHome', '#bLog', '#bData'].some(s => hit(f, $(s).getBoundingClientRect())); };
@@ -415,6 +450,18 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
       const id = Thumbs.newId(); await Thumbs.put(id, c.toDataURL('image/jpeg', .9), false, c.toDataURL('image/jpeg', .3)); Thumbs.mem.delete(id); Thumbs.memS.delete(id);
       const s = await Thumbs.small(id); return [!!s, Thumbs.memS.has(id), Thumbs.mem.has(id)]; }""")
     check('album: a long list reads only the small copies (the sharp ones stay out of memory)', r == [True, True, False], r)
+    # v2.29.0 この写真だけ けす: one photo of a shared memo goes off the group too (the other stays); a member's photo has no けす
+    r = await m.evaluate(f"""async () => {{ const wait = ms => new Promise(r => setTimeout(r, ms)), M = window.__FBMOCK.__store;
+      const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#c84'; g.fillRect(0, 0, 800, 600);
+      const [id2] = await saveThumbs([c.toDataURL('image/jpeg', .8)]), n = Store.notes.get('gp1'); Store.putNote({{ ...n, im: [...n.im, id2] }}); await wait(3500);
+      const a = [M.has('groups/' + GR.gid + '/pics/u1_' + id2)];
+      IG.open(noteItems(Store.notes.get('gp1')), 1); await wait(300); a.push(!$('#igDel').hidden);
+      $('#igDel').click(); await wait(200); const said = $('#toast').textContent; await wait(3500);
+      a.push([M.has('groups/' + GR.gid + '/pics/u1_' + id2), M.has('groups/' + GR.gid + '/pics/u1_{pid}'), Store.notes.get('gp1').im.length, said.includes('散歩部からも')]);
+      closePanel('ig', true);
+      IG.open([{{ img: 'g_u2_zz', cap: 'x', nid: 'zz', by: 'u2', k: n.k }}], 0); a.push($('#igDel').hidden); closePanel('ig', true);
+      return a; }}""")
+    check('group photos: この写真だけ けす on a shared memo → that one off the group too, the other stays; none on the photo of a member', r == [True, True, [False, True, 1, True], True], r)
     await m.evaluate("() => Store.delNote('gp1')"); await m.wait_for_timeout(3500)
     r = await m.evaluate(f"() => {{ const M = window.__FBMOCK.__store; return [M.has('groups/' + GR.gid + '/pics/u1_{pid}'), M.has('groups/' + GR.gid + '/notes/u1_gp1')]; }}")
     check('group photos: a memo gone → its photo gone from the group too', r == [False, False], r)
