@@ -1,0 +1,187 @@
+// SANPO LOG — iPhone check: real iOS Safari in the iPhone simulator (GitHub's Mac, .github/workflows/iphone.yml).
+// Like a person: open the site, いまいる町を、ぬる (location: allow), さんぽ with a simulated walk,
+// pinch and drag the map, then ホーム画面に追加 and open it from the home screen (the notch and the home bar).
+// Each step leaves a photo (SHOTS) and a line in notes.txt; a few things are checked outright.
+import XCTest
+import CoreLocation
+
+final class IPhoneCheck: XCTestCase {
+    let env = ProcessInfo.processInfo.environment
+    lazy var site = env["SITE"] ?? "https://bakanori.github.io/sanpo-log/"
+    lazy var shots = env["SHOTS"] ?? NSTemporaryDirectory()
+    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    var notes: [String] = []
+    var n = 0
+
+    // 吾妻橋三丁目 → 本所吾妻橋 → 押上 (about 600 m, east along 浅草通り)
+    let start = (35.7105, 139.8075)
+    let route: [(Double, Double)] = (0...12).map { i in (35.7105 - 0.00005 * Double(i), 139.8075 + 0.0005 * Double(i)) }
+
+    override func setUp() { continueAfterFailure = true }
+    override func tearDown() { save() }
+
+    func note(_ s: String) { print("CHECK " + s); notes.append(s); save() }
+    func save() {
+        try? FileManager.default.createDirectory(atPath: shots, withIntermediateDirectories: true)
+        try? notes.joined(separator: "\n").write(toFile: shots + "/notes.txt", atomically: true, encoding: .utf8)
+    }
+    func shot(_ name: String) {
+        n += 1
+        let s = XCUIScreen.main.screenshot(), file = String(format: "%02d_%@", n, name)
+        let a = XCTAttachment(screenshot: s); a.name = file; a.lifetime = .keepAlways; add(a)
+        try? FileManager.default.createDirectory(atPath: shots, withIntermediateDirectories: true)
+        try? s.pngRepresentation.write(to: URL(fileURLWithPath: shots).appendingPathComponent(file + ".png"))
+    }
+    func dump(_ app: XCUIApplication, _ name: String) {   // what was on the screen, for when a step could not find its button
+        try? app.debugDescription.write(toFile: shots + "/" + name + ".txt", atomically: true, encoding: .utf8)
+    }
+    func put(_ p: (Double, Double)) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: p.0, longitude: p.1)) }
+
+    /// System and site questions (location): allow. Safari's own first-run sheets: close.
+    @discardableResult func answer(_ apps: [XCUIApplication], for seconds: Double = 3) -> Bool {
+        let end = Date().addingTimeInterval(seconds); var did = false
+        while Date() < end {
+            for app in apps {
+                let al = app.alerts.firstMatch
+                if al.exists {
+                    let yes = al.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow' OR label == 'OK' OR label == 'Continue'")).firstMatch
+                    if yes.exists { note("asked: \"\(al.label)\" → \(yes.label)"); yes.tap(); did = true; continue }
+                }
+                for l in ["Continue", "Not Now", "Close", "Dismiss"] {
+                    let b = app.buttons[l]
+                    if b.exists && b.isHittable && app == safari && app.webViews.count == 0 { note("closed Safari's \(l)"); b.tap(); did = true }
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return did
+    }
+    func label(_ web: XCUIElement, _ pred: String) -> XCUIElement {
+        web.descendants(matching: .any).matching(NSPredicate(format: pred)).firstMatch
+    }
+    func frame(_ e: XCUIElement) -> CGRect? { e.exists ? e.frame : nil }
+    func scale(_ web: XCUIElement) -> String {
+        let t = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9.]+ k?m$")).firstMatch
+        return t.exists ? t.label : "?"
+    }
+
+    func testIPhone() throws {
+        let screen = XCUIScreen.main.screenshot().image.size
+        note("screen \(Int(screen.width))×\(Int(screen.height)) pt, site \(site)")
+        put(start)
+
+        // 1. open the site in Safari
+        safari.launch()
+        answer([safari, springboard], for: 3)
+        XCUIDevice.shared.system.open(URL(string: site)!)
+        let web = safari.webViews.firstMatch
+        let go = web.buttons["いまいる町を、ぬる"]
+        if !go.waitForExistence(timeout: 40) { answer([safari, springboard], for: 3) }
+        guard go.waitForExistence(timeout: 20) else { shot("open_failed"); dump(safari, "safari_open"); XCTFail("the first screen did not come"); return }
+        Thread.sleep(forTimeInterval: 1.5); shot("safari_first")
+        note("Safari: the first screen (いまいる町を、ぬる)")
+
+        // 2. いまいる町を、ぬる → location → the town's city opens, いま ここ
+        go.tap()
+        answer([safari, springboard], for: 6)
+        Thread.sleep(forTimeInterval: 6)
+        let setting = label(web, "label BEGINSWITH '設定'")
+        XCTAssertTrue(setting.waitForExistence(timeout: 20), "the city map with 設定 did not come")
+        shot("safari_here")
+        let card = web.buttons["あとで"]
+        note("Safari: city map; ホーム画面に、置きましょう card: \(card.exists)")
+        if card.exists && card.isHittable { card.tap(); Thread.sleep(forTimeInterval: 1) }
+
+        // 3. さんぽ: a walk of about 600 m — いま ここ and the line follow
+        let rec = label(web, "label == 'さんぽの道のりを記録する'")
+        if rec.exists && rec.isHittable {
+            rec.tap(); answer([safari, springboard], for: 3)
+            for (i, p) in route.enumerated() {
+                put(p); Thread.sleep(forTimeInterval: 1.6)
+                if i == 0 || i == route.count / 2 || i == route.count - 1 { shot("walk_\(i)") }
+            }
+            note("さんぽ: walked \(route.count) points")
+        } else { note("さんぽ button not found"); dump(safari, "safari_walk"); XCTFail("no さんぽ button") }
+
+        // 4. fingers: pinch the map in, then drag it — the map moves, the page itself must not zoom or scroll
+        let f0 = frame(setting), s0 = scale(web)
+        web.pinch(withScale: 2.2, velocity: 1.2); Thread.sleep(forTimeInterval: 1.5)
+        let f1 = frame(setting), s1 = scale(web); shot("pinch")
+        note("pinch: scale \(s0) → \(s1); 設定 stayed: \(f0 == f1)")
+        if s0 != "?" { XCTAssertNotEqual(s0, s1, "pinching did not zoom the map") }
+        XCTAssertEqual(f0, f1, "pinching zoomed or moved the page itself")
+        let a = web.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.42)), b = web.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.55))
+        a.press(forDuration: 0.05, thenDragTo: b); Thread.sleep(forTimeInterval: 1)
+        let f2 = frame(setting); shot("drag")
+        note("drag: 設定 stayed: \(f1 == f2)")
+        XCTAssertEqual(f1, f2, "dragging the map scrolled the page itself")
+
+        // 5. ホーム画面に追加 → open it from the home screen
+        guard addToHomeScreen() else { shot("add_failed"); XCTFail("could not add to the home screen"); return }
+        XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 1.5)
+        let icon = springboard.icons["SANPO LOG"]
+        guard icon.waitForExistence(timeout: 10) else { shot("no_icon"); dump(springboard, "springboard"); XCTFail("no SANPO LOG icon"); return }
+        for _ in 0..<4 where !icon.isHittable { springboard.swipeLeft(); Thread.sleep(forTimeInterval: 1) }
+        shot("home_screen")
+        icon.tap(); Thread.sleep(forTimeInterval: 4)
+        shot("app_first")
+        let app = webApp()
+        note("home-screen app runs as: \(app?.identifier ?? "?")")
+        guard let wa = app else { dump(springboard, "springboard_app"); return }
+        let wweb = wa.webViews.firstMatch, wgo = wweb.buttons["いまいる町を、ぬる"]
+        if wgo.waitForExistence(timeout: 20) {
+            wgo.tap(); answer([wa, springboard, safari], for: 6); Thread.sleep(forTimeInterval: 6)
+        }
+        shot("app_here")
+        let ws = label(wweb, "label BEGINSWITH '設定'"), walk = label(wweb, "label == 'さんぽの道のりを記録する'")
+        let notch = screen.height >= 812, top: CGFloat = notch ? 44 : 20, bottom: CGFloat = notch ? 21 : 0
+        if ws.exists && walk.exists {
+            note("app: 設定 top \(Int(ws.frame.minY)) (status bar ends ≈ \(Int(top))), さんぽ bottom \(Int(walk.frame.maxY)) of \(Int(screen.height)) (home bar ≈ \(Int(bottom)))")
+            XCTAssertGreaterThanOrEqual(ws.frame.minY, top, "設定 is under the status bar / notch")
+            XCTAssertLessThanOrEqual(walk.frame.maxY, screen.height - bottom, "さんぽ is under the home bar")
+        } else { note("app: 設定 / さんぽ not found"); dump(wa, "webapp") }
+    }
+
+    func webApp() -> XCUIApplication? {
+        for _ in 0..<10 {
+            for id in ["com.apple.webapp", "com.apple.WebSheet", "com.apple.mobilesafari.webapp", "com.apple.mobilesafari"] {
+                let a = XCUIApplication(bundleIdentifier: id)
+                if a.state == .runningForeground && a.webViews.count > 0 { return a }
+            }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        return nil
+    }
+
+    @discardableResult func tapFirst(_ es: [XCUIElement], wait: Double = 2) -> String? {
+        let end = Date().addingTimeInterval(wait)
+        repeat {
+            for e in es where e.exists && e.isHittable { let l = e.label; e.tap(); return l }
+            Thread.sleep(forTimeInterval: 0.3)
+        } while Date() < end
+        return nil
+    }
+
+    func addToHomeScreen() -> Bool {
+        safari.activate(); Thread.sleep(forTimeInterval: 1)
+        let share = NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")
+        var got = tapFirst([safari.buttons.matching(share).firstMatch])
+        if got == nil {   // newer Safari: the ⋯ menu first, then Share
+            if let m = tapFirst([safari.buttons.matching(NSPredicate(format: "label IN {'More', 'Page Menu', 'Show Page Menu', 'Options'} OR identifier == 'PageFormatMenuButton'")).firstMatch]) {
+                note("Safari menu: \(m)"); Thread.sleep(forTimeInterval: 1)
+                got = tapFirst([safari.descendants(matching: .any).matching(share).firstMatch], wait: 3)
+            }
+        }
+        guard got != nil else { note("no Share button"); dump(safari, "safari_share"); return false }
+        Thread.sleep(forTimeInterval: 2)
+        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch
+        for _ in 0..<5 where !(add.exists && add.isHittable) { safari.swipeUp(); Thread.sleep(forTimeInterval: 1) }
+        guard add.exists && add.isHittable else { note("no Add to Home Screen"); dump(safari, "safari_sharesheet"); return false }
+        add.tap(); Thread.sleep(forTimeInterval: 2)
+        shot("add_sheet")
+        guard tapFirst([safari.buttons["Add"], safari.navigationBars.buttons["Add"]], wait: 5) != nil else { note("no Add"); dump(safari, "safari_add"); return false }
+        note("added to the home screen"); Thread.sleep(forTimeInterval: 2)
+        return true
+    }
+}
