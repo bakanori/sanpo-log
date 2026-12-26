@@ -368,7 +368,15 @@ let toastT;
 function toast(s, ms, act) {   // act: [label, fn] — one button, e.g. もどす
   const t = $('#toast'); t.textContent = s; t.classList.toggle('act', !!act);
   if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = act[0]; b.onclick = e => { e.stopPropagation(); clearTimeout(toastT); t.classList.remove('show', 'act'); act[1](); }; t.appendChild(b); }
-  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show', 'act'), ms || 2400);
+  toastSpot(); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show', 'act'), ms || 2400);
+}
+/* v2.31.1: on a phone a card (記録を守る・バックアップ・おかえり・月はじめ・次は) sits where a notice comes:
+   the notice goes just above the card, never over its buttons. With a page open the notice is at the top already. */
+function toastSpot() {
+  const t = $('#toast'), b = document.body.classList; t.style.top = ''; t.style.bottom = '';
+  if (!b.contains('sp') || !matchMedia('(max-width:720px)').matches || ['ig-open', 'sheet-open', 'wsheet-open', 'drawer-open'].some(c => b.contains(c))) return;
+  const c = ['#keepPill', '#bkPill', '#okPill', '#monPill', '#nextCard'].map(s => $(s)).find(e => e && !e.hidden && getComputedStyle(e).display !== 'none');
+  if (c) { t.style.top = 'auto'; t.style.bottom = Math.round(innerHeight - c.getBoundingClientRect().top + 12) + 'px'; }
 }
 
 /* けす (v2.17.0): beside なおす on your own memo, always — phone and PC. No sliding: a list is for finding and opening;
