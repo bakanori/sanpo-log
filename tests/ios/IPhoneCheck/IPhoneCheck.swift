@@ -122,7 +122,11 @@ final class IPhoneCheck: XCTestCase {
 
         // 3. さんぽ: a walk of about 600 m — いま ここ and the line follow
         if let rec = rec {
-            rec.tap(); answer([safari, springboard], for: 3)
+            rec.tap(); Thread.sleep(forTimeInterval: 1)
+            if let go = ready(web, "label == 'はじめる'", timeout: 6) {   // the first time: what さんぽ does, はじめる / やめておく
+                shot("walk_explain"); go.tap(); note("さんぽ: はじめる")
+            }
+            answer([safari, springboard], for: 3)
             for (i, p) in route.enumerated() {
                 put(p); Thread.sleep(forTimeInterval: 1.6)
                 if i == 0 || i == route.count / 2 || i == route.count - 1 { shot("walk_\(i)") }
@@ -214,7 +218,13 @@ final class IPhoneCheck: XCTestCase {
         guard add.exists && add.isHittable else { note("no Add to Home Screen"); dump(safari, "safari_sharesheet"); return false }
         add.tap(); Thread.sleep(forTimeInterval: 2)
         shot("add_sheet")
-        guard tapFirst([safari.buttons["Add"], safari.navigationBars.buttons["Add"]], wait: 5) != nil else { note("no Add"); dump(safari, "safari_add"); return false }
+        // 「Add」 is grey until the sheet has the page's icon: wait until it can be pressed, then press where it is
+        let addBtn = safari.buttons["Add"], end = Date().addingTimeInterval(25)
+        while Date() < end && !(addBtn.exists && addBtn.isEnabled) { Thread.sleep(forTimeInterval: 0.5) }
+        guard addBtn.exists && addBtn.isEnabled else { note("「Add」 stayed grey"); dump(safari, "safari_add"); return false }
+        Thread.sleep(forTimeInterval: 1)
+        let f = addBtn.frame
+        safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
         note("added to the home screen"); Thread.sleep(forTimeInterval: 2)
         return true
     }
