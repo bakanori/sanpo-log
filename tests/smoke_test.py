@@ -102,7 +102,7 @@ async def app(b, phone, base):
       const FIX = { features: [F('カフェ小町', 'amenity', 'cafe', .0003, .0002), F('駐車場A', 'amenity', 'parking', .0001, .0001), F('鎌倉駅', 'building', 'train_station', .0006, .0004), F('鎌倉', 'railway', 'station', .0006, .0005),
         F('道', 'highway', 'footway', .0001, 0), F('和菓子屋', 'shop', 'confectionery', -.0004, .0001), F('遠くの寺', 'amenity', 'place_of_worship', .01, .01)] };
       const real = window.fetch; let calls = 0;
-      window.fetch = async (u, o) => String(u).includes('photon.komoot.io') ? (calls++, new Response(JSON.stringify(FIX), { headers: { 'Content-Type': 'application/json' } })) : real(u, o);
+      window.fetch = async (u, o) => String(u).includes('photon.komoot.io') ? (calls++, await new Promise(r => setTimeout(r, 50)), new Response(JSON.stringify(FIX), { headers: { 'Content-Type': 'application/json' } })) : real(u, o);
       Store.putNote({ id: 'nearb', k, d: '2026-11-01', at: '10:00', t: '前の店', s: { n: '前の店' }, loc: [P[0] + .0002, P[1] + .0003, 8] });
       setFormLoc([P[0], P[1], 10]); $('#fShopT').click();
       const wait = [$('#fShopT').getAttribute('aria-expanded'), $('#fWhereBox').querySelectorAll('.ng.wait .nsk').length];   // v2.23.1: the room is kept while they come; 寄ったところ is dark while open
@@ -281,6 +281,23 @@ async def app(b, phone, base):
       } finally { [keepPill, backupPill, okaeriPill, monthPill] = real; ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true); Notice.done = true; }
       return a; }""")
     check(f'{tag}: お知らせは開くたびに1枚まで — 記録を守る → バックアップ → おかえり → 月はじめ, the first with something to say; the next opening again; waits while a page is open', r == ['keep,backup', 'keep,backup', 'keep,backup,keep,backup', 'waits', 'keep,backup'], r)
+    # v2.31.1 お知らせとカード: the notice comes just above a card (a phone) or at the top (a PC), never over its buttons; a card waits while もどす is up
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), real = [keepPill, backupPill, okaeriPill, monthPill], a = [];
+      ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true)); await wait(400);
+      ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true);
+      try {
+        $('#bkPill').hidden = false; await wait(600);
+        toast('写真を1枚けしました', 8000, ['もどす', () => {}]); await wait(500);
+        const t = $('#toast').getBoundingClientRect(), c = $('#bkPill').getBoundingClientRect(), b = $('#bkLater').getBoundingClientRect(), u = $('#toast .tact').getBoundingClientRect();
+        const on = (r, sel) => { const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest(sel); };
+        a.push(t.bottom <= c.top + 1, on(b, '#bkLater'), on(u, '#toast'));   // above the card; the card's あとで and the notice's もどす can both be pressed
+        $('#bkPill').hidden = true; keepPill = () => false; okaeriPill = () => false; monthPill = () => false;
+        let calls = 0; backupPill = async () => { if (Notice.busy() || Notice.out()) return false; calls++; $('#bkPill').hidden = false; return true; };
+        Notice.done = false; Notice.tries = 0; await Notice.run(); a.push(calls);   // もどす is up: the card waits
+        $('#toast').classList.remove('show', 'act'); await Notice.run(); a.push(calls, !$('#bkPill').hidden);   // gone: now
+      } finally { clearTimeout(Notice.t); [keepPill, backupPill, okaeriPill, monthPill] = real; ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true); $('#toast').classList.remove('show', 'act'); Notice.done = true; }
+      return a; }""")
+    check(f'{tag}: お知らせとカード — the notice comes above a card, never over its buttons; a card waits while もどす is up', r == [True, True, True, 0, 1, True], r)
 
     # v2.28.0 月はじめのまとめ: early in a month, once — last month's days, new towns, memos; 「○月の町を見る」 lights them on the map
     r = await m.evaluate("""async () => {
@@ -334,7 +351,8 @@ async def app(b, phone, base):
           const a = [look()]; selectByKey(D.towns['14204'][5].k); await wait(900); a.push(look()); closePanel('sheet'); await wait(600); return a; }""")
         check('pc: ＋ is beside 日本 · ノート · 設定, not on top of 設定 (a page open too)', r == [False, False], r)
     await m.evaluate("""async () => { const px = 'data:image/jpeg;base64,/9j/4AAQ'; for (const id of ['ttesta1', 'ttestb2']) await Thumbs.put(id, px, false, px);
-      Store.putNote({ id: 'old1', k: D.towns['14204'][3].k, d: '2025-01-01', t: '昔', im: ['ttesta1', 'ttestb2'] }); $('#bkPill').hidden = true; await backupPill(); }"""); await m.wait_for_timeout(400)
+      Store.putNote({ id: 'old1', k: D.towns['14204'][3].k, d: '2025-01-01', t: '昔', im: ['ttesta1', 'ttestb2'] }); $('#bkPill').hidden = true;
+      $('#toast').classList.remove('show', 'act'); await backupPill(); }"""); await m.wait_for_timeout(400)   # (a もどす still up would make it wait: v2.31.1)
     check(f'{tag}: the backup card appears when photos wait', await m.evaluate("() => !$('#bkPill').hidden && $('#bkTxt').textContent.includes('2枚')"))
     await m.click('#bkLater'); await m.wait_for_timeout(300)
     check(f'{tag}: あとで puts it away for a week', await m.evaluate("async () => { await backupPill(); return $('#bkPill').hidden; }"))
