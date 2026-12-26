@@ -113,7 +113,14 @@ final class IPhoneCheck: XCTestCase {
         // the town's own page opens (its name, 行った): a photo, then × — the map with いま ここ
         if let x = ready(web, "label == '閉じる'", timeout: 25) {
             Thread.sleep(forTimeInterval: 2); shot("safari_town"); note("Safari: the town's page opened")
-            x.tap(); Thread.sleep(forTimeInterval: 1.5)
+            // two fingers on the town's page: the whole screen must not zoom (v2.31.2 — only the map zooms)
+            let st = label(web, "label BEGINSWITH '設定'"), g0 = frame(st)
+            web.pinch(withScale: 2.2, velocity: 1.2); Thread.sleep(forTimeInterval: 1.5)
+            let g1 = frame(st); shot("town_pinch")
+            note("pinch on the town's page: the screen stayed: \(g0 == g1)")
+            XCTAssertEqual(g0, g1, "two fingers on a page zoomed the whole screen")
+            if let x2 = ready(web, "label == '閉じる'", timeout: 3) { x2.tap() } else { x.tap() }
+            Thread.sleep(forTimeInterval: 1.5)
         } else { shot("town_not_open"); dump(safari, "safari_town"); XCTFail("the town's page did not open") }
         let setting = label(web, "label BEGINSWITH '設定'")
         let rec = ready(web, "label == 'さんぽの道のりを記録する'", timeout: 20)
