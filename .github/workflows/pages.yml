@@ -6,6 +6,7 @@ name: Build and publish
 on:
   push:
     branches: [main]
+    paths-ignore: ['tests/ios/**', '.github/workflows/iphone.yml']   # the iPhone check's own files: no new publish
   workflow_dispatch:
 
 permissions:
