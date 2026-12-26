@@ -1022,3 +1022,12 @@ body.sp:has(#hlbar.on) #monPill{bottom:calc(236px + var(--safe-b))}
 @media (hover:hover){#ig .igdel:hover{background:var(--accent-ink);color:#fff}}
 body.ig-open #toast,body.ig-open.sheet-open #toast,body.ig-open.drawer-open #toast{z-index:60;top:auto;bottom:calc(28px + var(--safe-b))}   /* under the photo, not over its words */
 @media (min-width:721px){#ig .igmemo{max-width:420px}}   /* このメモへ・けす: as wide as a photo, not the whole screen */
+/* いま ここ (v2.30.0): a small bubble over where you are; さっき ここ (white) after ten minutes; nothing to press */
+#here{position:fixed;left:0;top:0;width:0;height:0;z-index:2;pointer-events:none}
+#here[hidden]{display:none}
+#here span{position:absolute;left:0;bottom:14px;transform:translateX(-50%);white-space:nowrap;padding:6px 9px 6px 10px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px;font-weight:700;letter-spacing:.08em;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18);animation:herePop .35s var(--ease-out) both}
+#here span::after{content:'';position:absolute;left:50%;bottom:-4px;width:8px;height:8px;margin-left:-4px;transform:rotate(45deg);background:inherit}
+#here.old span{background:#fff;color:var(--mute);border:1px solid var(--hair)}
+#here.old span::after{bottom:-5px;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
+@keyframes herePop{from{opacity:0;transform:translateX(-50%) translateY(4px) scale(.9)}}
+@media (prefers-reduced-motion:reduce){#here span{animation:none}}
