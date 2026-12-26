@@ -9,14 +9,19 @@ final class IPhoneCheck: XCTestCase {
     let env = ProcessInfo.processInfo.environment
     lazy var site = env["SITE"] ?? "https://bakanori.github.io/sanpo-log/"
     lazy var shots = env["SHOTS"] ?? NSTemporaryDirectory()
-    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    @MainActor var safari: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.mobilesafari") }
+    @MainActor var springboard: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
     var notes: [String] = []
     var n = 0
 
     // 吾妻橋三丁目 → 本所吾妻橋 → 押上 (about 600 m, east along 浅草通り)
     let start = (35.7105, 139.8075)
-    let route: [(Double, Double)] = (0...12).map { i in (35.7105 - 0.00005 * Double(i), 139.8075 + 0.0005 * Double(i)) }
+    let route: [(Double, Double)] = (0...12).map { (i: Int) -> (Double, Double) in
+        let k = Double(i)
+        let lat: Double = 35.7105 - 0.00005 * k
+        let lng: Double = 139.8075 + 0.0005 * k
+        return (lat, lng)
+    }
 
     override func setUp() { continueAfterFailure = true }
     override func tearDown() { save() }
@@ -26,20 +31,20 @@ final class IPhoneCheck: XCTestCase {
         try? FileManager.default.createDirectory(atPath: shots, withIntermediateDirectories: true)
         try? notes.joined(separator: "\n").write(toFile: shots + "/notes.txt", atomically: true, encoding: .utf8)
     }
-    func shot(_ name: String) {
+    @MainActor func shot(_ name: String) {
         n += 1
         let s = XCUIScreen.main.screenshot(), file = String(format: "%02d_%@", n, name)
         let a = XCTAttachment(screenshot: s); a.name = file; a.lifetime = .keepAlways; add(a)
         try? FileManager.default.createDirectory(atPath: shots, withIntermediateDirectories: true)
         try? s.pngRepresentation.write(to: URL(fileURLWithPath: shots).appendingPathComponent(file + ".png"))
     }
-    func dump(_ app: XCUIApplication, _ name: String) {   // what was on the screen, for when a step could not find its button
+    @MainActor func dump(_ app: XCUIApplication, _ name: String) {   // what was on the screen, for when a step could not find its button
         try? app.debugDescription.write(toFile: shots + "/" + name + ".txt", atomically: true, encoding: .utf8)
     }
-    func put(_ p: (Double, Double)) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: p.0, longitude: p.1)) }
+    @MainActor func put(_ p: (Double, Double)) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: p.0, longitude: p.1)) }
 
     /// System and site questions (location): allow. Safari's own first-run sheets: close.
-    @discardableResult func answer(_ apps: [XCUIApplication], for seconds: Double = 3) -> Bool {
+    @MainActor @discardableResult func answer(_ apps: [XCUIApplication], for seconds: Double = 3) -> Bool {
         let end = Date().addingTimeInterval(seconds); var did = false
         while Date() < end {
             for app in apps {
@@ -48,25 +53,27 @@ final class IPhoneCheck: XCTestCase {
                     let yes = al.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow' OR label == 'OK' OR label == 'Continue'")).firstMatch
                     if yes.exists { note("asked: \"\(al.label)\" → \(yes.label)"); yes.tap(); did = true; continue }
                 }
-                for l in ["Continue", "Not Now", "Close", "Dismiss"] {
-                    let b = app.buttons[l]
-                    if b.exists && b.isHittable && app == safari && app.webViews.count == 0 { note("closed Safari's \(l)"); b.tap(); did = true }
+                if app.webViews.count == 0 {   // Safari's own first-run sheets (before any page)
+                    for l in ["Continue", "Not Now", "Close", "Dismiss"] {
+                        let b = app.buttons[l]
+                        if b.exists && b.isHittable { note("closed \(l)"); b.tap(); did = true }
+                    }
                 }
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
         return did
     }
-    func label(_ web: XCUIElement, _ pred: String) -> XCUIElement {
+    @MainActor func label(_ web: XCUIElement, _ pred: String) -> XCUIElement {
         web.descendants(matching: .any).matching(NSPredicate(format: pred)).firstMatch
     }
-    func frame(_ e: XCUIElement) -> CGRect? { e.exists ? e.frame : nil }
-    func scale(_ web: XCUIElement) -> String {
+    @MainActor func frame(_ e: XCUIElement) -> CGRect? { e.exists ? e.frame : nil }
+    @MainActor func scale(_ web: XCUIElement) -> String {
         let t = web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9.]+ k?m$")).firstMatch
         return t.exists ? t.label : "?"
     }
 
-    func testIPhone() throws {
+    @MainActor func testIPhone() throws {
         let screen = XCUIScreen.main.screenshot().image.size
         note("screen \(Int(screen.width))×\(Int(screen.height)) pt, site \(site)")
         put(start)
@@ -143,7 +150,7 @@ final class IPhoneCheck: XCTestCase {
         } else { note("app: 設定 / さんぽ not found"); dump(wa, "webapp") }
     }
 
-    func webApp() -> XCUIApplication? {
+    @MainActor func webApp() -> XCUIApplication? {
         for _ in 0..<10 {
             for id in ["com.apple.webapp", "com.apple.WebSheet", "com.apple.mobilesafari.webapp", "com.apple.mobilesafari"] {
                 let a = XCUIApplication(bundleIdentifier: id)
@@ -154,7 +161,7 @@ final class IPhoneCheck: XCTestCase {
         return nil
     }
 
-    @discardableResult func tapFirst(_ es: [XCUIElement], wait: Double = 2) -> String? {
+    @MainActor @discardableResult func tapFirst(_ es: [XCUIElement], wait: Double = 2) -> String? {
         let end = Date().addingTimeInterval(wait)
         repeat {
             for e in es where e.exists && e.isHittable { let l = e.label; e.tap(); return l }
@@ -163,7 +170,7 @@ final class IPhoneCheck: XCTestCase {
         return nil
     }
 
-    func addToHomeScreen() -> Bool {
+    @MainActor func addToHomeScreen() -> Bool {
         safari.activate(); Thread.sleep(forTimeInterval: 1)
         let share = NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")
         var got = tapFirst([safari.buttons.matching(share).firstMatch])
