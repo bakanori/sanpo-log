@@ -243,6 +243,20 @@ async def app(b, phone, base):
       go('14204'); await wait(2500);
       return a; }""")
     check(f'{tag}: 線路と駅 — only on the map of a city: its lines and stations, names when close, nothing to press', r[:5] == ['14204', True, True, 'none', 'none'] and r[5] == 0 and r[6] and r[7] and r[8] == [None, False], r)
+    # v2.30.0 いま ここ: a bubble over where you are (it moves with the map, names keep clear, nothing to press); さっき ここ after 10 minutes
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
+      ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id));
+      const t = D.towns['14204'][12], [x, y] = t.pts[0], keep = me;
+      me = { lat: t.ll[1], lng: t.ll[0], acc: 20, x, y, t: Date.now() }; drawMe(); flyTo({ cx: x, cy: y, s: V.s / 4 }, 10); await wait(700);
+      const box = () => $('#here span').getBoundingClientRect(), [sx, sy] = toScreen(x, y), b = box();
+      const hit = [...document.querySelectorAll('#gLabel text')].some(e => { const q = e.getBoundingClientRect(); return q.left < b.right && q.right > b.left && q.top < b.bottom && q.bottom > b.top; });
+      const a = [$('#here').hidden, $('#here span').textContent, Math.abs(b.left + b.width / 2 - sx) < 2 && b.bottom < sy, getComputedStyle($('#here')).pointerEvents, hit];
+      flyTo({ cx: V.cx + 40 * V.s, cy: V.cy, s: V.s }, 10); await wait(300);
+      a.push(Math.abs(box().left + box().width / 2 - toScreen(x, y)[0]) < 2);   // moves with the map
+      me.t = Date.now() - 11 * 6e4; placeHere(); a.push([$('#here span').textContent, $('#here').classList.contains('old')]);
+      me = null; drawMe(); a.push($('#here').hidden);
+      me = keep; drawMe(); return a; }""")
+    check(f'{tag}: いま ここ — a bubble over where you are, moving with the map, names keep clear, nothing to press; さっき ここ after 10 minutes', r == [False, 'いま ここ', True, 'none', False, True, ['さっき ここ', True], True], r)
     # v2.28.0 月はじめのまとめ: early in a month, once — last month's days, new towns, memos; 「○月の町を見る」 lights them on the map
     r = await m.evaluate("""async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), T = D.towns['14204'], now = '2031-02-03';
