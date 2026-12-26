@@ -203,6 +203,34 @@ async def app(b, phone, base):
       return [texts, taps, bad.small.slice(0, 5), bad.low.slice(0, 5), bad.taps.slice(0, 5)]; }""", tag == 'phone')
     ok = r[0] > 100 and not r[2] and not r[3] and not r[4]
     check(f'{tag}: 読める・押せる — no words under 12px, none too faint' + (', every place to press 44px' if tag == 'phone' else ''), ok, r)
+    # v2.27.0 次は、となりの町: in a city with a walked town, the not-yet towns that touch one (3 at most), dotted on the map;
+    # one press opens that town; not on a walk; × puts it away until one more town of the city is walked
+    r = await m.evaluate("""async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), tidy = () => ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id));
+      tidy(); $('#keepPill').hidden = true; $('#bkPill').hidden = true; $('#okPill').hidden = true; localStorage.removeItem('sanpo-next-off');
+      if (location.hash !== '#14204') { go('14204'); await wait(3000); }
+      Next.sig = '?'; Next.update(); await wait(400);
+      const a = [], rows = [...document.querySelectorAll('#nextList .nx')], T = townData, walked = T.towns.map((t, i) => isV(t.k) ? i : -1).filter(i => i >= 0);
+      a.push([getComputedStyle($('#nextCard')).display !== 'none', rows.length >= 1 && rows.length <= 3, Next.pick().every(x => !isV(x.k) && walked.some(w => T.adj[w].has(x.i))), !!$('#nextEdge').getAttribute('d'), rows.every(b => b.getBoundingClientRect().height >= 44)]);
+      const k = Next.pick()[0].k; rows[0].click(); await wait(1300);
+      a.push([$('#sheet').classList.contains('open'), !!S.sel && S.sel.key === k, getComputedStyle($('#nextCard')).display]);
+      tidy(); await wait(800);
+      Rec.st = { d: today(), t: Date.now(), segs: [[]] }; Rec.paint(); await wait(500);
+      a.push(getComputedStyle($('#nextCard')).display);
+      Rec.st = null; Rec.paint(); await wait(600);
+      $('#nextX').click(); await wait(300);
+      a.push([$('#nextCard').hidden, !$('#nextEdge').getAttribute('d')]);
+      Store.setVisited(k, true); await wait(900);
+      a.push(!$('#nextCard').hidden && !Next.pick().some(x => x.k === k));
+      Store.setVisited(k, false); localStorage.removeItem('sanpo-next-off'); await wait(600);
+      return a; }""")
+    ok = r[0] == [True] * 5 and r[1][:2] == [True, True] and r[1][2] == 'none' and r[2] == 'none' and r[3] == [True, True] and r[4] is True
+    check(f'{tag}: 次は、となりの町 — the not-yet towns that touch a walked one (3 at most), dotted; one press opens it; not on a walk; × puts it away until one more town', ok, r)
+    if not phone:   # v2.27.0: ＋ is no longer on top of 設定 (the row 日本 · ノート · 設定 sits beside it), with a page open too
+        r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          const look = () => { const f = $('#fab').getBoundingClientRect(); return ['#bHome', '#bLog', '#bData'].some(s => hit(f, $(s).getBoundingClientRect())); };
+          const a = [look()]; selectByKey(D.towns['14204'][5].k); await wait(900); a.push(look()); closePanel('sheet'); await wait(600); return a; }""")
+        check('pc: ＋ is beside 日本 · ノート · 設定, not on top of 設定 (a page open too)', r == [False, False], r)
     await m.evaluate("""async () => { const px = 'data:image/jpeg;base64,/9j/4AAQ'; for (const id of ['ttesta1', 'ttestb2']) await Thumbs.put(id, px, false, px);
       Store.putNote({ id: 'old1', k: D.towns['14204'][3].k, d: '2025-01-01', t: '昔', im: ['ttesta1', 'ttestb2'] }); $('#bkPill').hidden = true; await backupPill(); }"""); await m.wait_for_timeout(400)
     check(f'{tag}: the backup card appears when photos wait', await m.evaluate("() => !$('#bkPill').hidden && $('#bkTxt').textContent.includes('2枚')"))
