@@ -586,7 +586,7 @@ function renderEntries() {
   photosBtn($('#sCount'), own);
   const box = $('#sEntries'); box.innerHTML = '';
   const grp = GR.showing(), theirs = grp && GX.others.has(k) ? GX.others.get(k).filter(n => !bareWith(n, k)) : [];
-  const hereW = k[0] === 't' ? '町' : k[0] === 'p' ? '県' : '市', writeW = W < 720 ? '下の欄に、ひとこと。' : '下の「ここに、ひとこと」から。';
+  const hereW = k[0] === 't' ? '町' : k[0] === 'p' ? '県' : '市', writeW = '下の ＋ から、ひとこと。';   // v2.26.0: the box to write in went into ＋ (2.x); say where it is
   if (!own.length && theirs.length) {   // nothing of yours yet: the group's memos come first
     $('#sCount').textContent = `${gLabel(GR.cur())}のメモ ${theirs.length}`; photosBtn($('#sCount'), theirs);
     theirs.forEach(n => box.appendChild(entryNode(n, { other: true })));
