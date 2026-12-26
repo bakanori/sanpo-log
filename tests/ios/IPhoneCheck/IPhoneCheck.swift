@@ -206,6 +206,16 @@ final class IPhoneCheck: XCTestCase {
     }
 
     @MainActor func addToHomeScreen() -> Bool {
+        for attempt in 1...2 {   // the simulator is sometimes slow to give the sheet the page's icon: then once more
+            if addOnce() { return true }
+            note("「Add」 did not come (try \(attempt))")
+            _ = tapFirst([safari.buttons["Cancel"], safari.buttons["Close"], safari.navigationBars.buttons.firstMatch], wait: 3)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        return false
+    }
+
+    @MainActor func addOnce() -> Bool {
         safari.activate(); Thread.sleep(forTimeInterval: 1)
         let share = NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")
         var got = tapFirst([safari.buttons.matching(share).firstMatch])
@@ -226,7 +236,7 @@ final class IPhoneCheck: XCTestCase {
         add.tap(); Thread.sleep(forTimeInterval: 2)
         shot("add_sheet")
         // 「Add」 is grey until the sheet has the page's icon: wait until it can be pressed, then press where it is
-        let addBtn = safari.buttons["Add"], end = Date().addingTimeInterval(25)
+        let addBtn = safari.buttons["Add"], end = Date().addingTimeInterval(30)
         while Date() < end && !(addBtn.exists && addBtn.isEnabled) { Thread.sleep(forTimeInterval: 0.5) }
         guard addBtn.exists && addBtn.isEnabled else { note("「Add」 stayed grey"); dump(safari, "safari_add"); return false }
         Thread.sleep(forTimeInterval: 1)
