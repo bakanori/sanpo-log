@@ -250,8 +250,8 @@ function makeGroup(gid) {
     link() { return location.origin + location.pathname + '?g=' + this.gid; },
     gtag() { return this.g ? normTag(this.g.name) : ''; },
     gtags() { return this.g ? uniq([normTag(this.g.name), ...(Array.isArray(this.g.tags) ? this.g.tags.map(normTag) : [])]) : []; },   // current name + earlier names
-    isShared(n) {   // private by default: only memos chosen for this group (its tag), or on a day shared with it
-      const ts = this.gtags(); if (!ts.length) return false;
+    isShared(n) {   // private by default: only memos chosen for this group (its tag), or on a day shared with it — never in a 家の町
+      const ts = this.gtags(); if (!ts.length || isHome(n.k)) return false;
       if ((n.tags || []).some(t => ts.includes(t))) return true;
       const w = Store.walks.get(n.d); return !!(w && (w.tags || []).some(t => ts.includes(t)));
     },
@@ -308,7 +308,7 @@ function makeGroup(gid) {
         if (im && im.length) r.ph = im.length;   // only how many: the photos themselves stay on your device
         out.notes.set(me + '_' + n.id, { ...r, by: me });
       }
-      for (const w of Store.walks.values()) if ((w.tags || []).some(t => ts.includes(t))) { const { trk, ...r } = w; out.walks.set(me + '_' + w.d, { ...r, by: me }); }   // the towns passed go too; the line itself stays here
+      for (const w of Store.walks.values()) if ((w.tags || []).some(t => ts.includes(t))) { const { trk, ...r } = w; if (Array.isArray(r.tw)) r.tw = r.tw.filter(k => !isHome(k)); out.walks.set(me + '_' + w.d, { ...r, by: me }); }   // the towns passed go too (not a 家の町); the line itself stays here
       return out;
     },
     soon(ms) { if (!this.on() || !this.ready) return; clearTimeout(this.t); this.t = setTimeout(() => this.push(), ms == null ? 1500 : ms); },
@@ -335,7 +335,7 @@ function makeGroup(gid) {
           if (L.length || have.length) { x.pi = L.filter(p => up.includes(p)); x.pz = Object.fromEntries(x.pi.map(p => [p, pz[p] || 0])); }
         }
         for (const c of ['notes', 'places', 'walks']) {
-          for (const [id, x] of want[c]) { const r = this.docs[c].get(id); if (!r || (+x.u || 0) > (+r.u || 0) || r.imd || JSON.stringify(x.pi || []) !== JSON.stringify(r.pi || [])) ops.push(['set', c, id, JSON.parse(JSON.stringify(x))]); }   // r.imd: photos copied by 2.3.1 or older are taken back out
+          for (const [id, x] of want[c]) { const r = this.docs[c].get(id); if (!r || (+x.u || 0) > (+r.u || 0) || r.imd || JSON.stringify(x.pi || []) !== JSON.stringify(r.pi || []) || JSON.stringify(x.tw || []) !== JSON.stringify(r.tw || [])) ops.push(['set', c, id, JSON.parse(JSON.stringify(x))]); }   // tw: a 家の町 just chosen leaves the days already shared   // r.imd: photos copied by 2.3.1 or older are taken back out
           for (const [id, r] of this.docs[c]) if (r.by === me && !want[c].has(id)) { ops.push(['del', c, id]); (r.pi || []).forEach(p => ops.push(['del', 'pics', me + '_' + p])); }   // its photos go with it
         }
         for (let i = 0; i < ops.length; i += 400) {
@@ -605,7 +605,7 @@ function paintGroup() {
 }
 function grPaintBox() {
   const box = $('#grBox'); if (!box) return;
-  box.hidden = !FB.enabled();
+  box.hidden = !FB.enabled(); homePaint(false);
   const st = $('#grState'), tabs = $('#grTabs'), gs = GR.groups();
   if (!FB.user) { st.textContent = 'Googleでログインすると、グループを作ったり、招待されたグループに参加したりできます。'; tabs.hidden = true; $('#grNew').hidden = true; $('#grIn').hidden = true; return; }
   const bx = !gs.length ? 'new' : GR.box === 'new' || GR.list.has(GR.box) ? GR.box : (GR.cur() || gs[0]).gid;   // which one is shown (a group still loading falls back to the current one)
@@ -615,6 +615,7 @@ function grPaintBox() {
   const G = GR.list.get(bx);
   $('#grNew').hidden = bx !== 'new' || gs.length >= GMAX;
   $('#grIn').hidden = !G || !G.on();
+  homePaint(gs.length > 0);
   st.textContent = gs.length ? '参加中：' + gs.map(x => x.g ? `「${x.g.name}」${Object.keys(x.g.members || {}).length}人・写真 ${(GPics.bytes(x) / 1048576).toFixed(1)} MB` : '読み込んでいます…').join('　') + '（写真は無料の枠 1,000 MB の中）' : (GR.msg ? GR.msg + '　' : '') + 'グループを作って招待リンクを送ると、いっしょに歩く人の町が1枚の地図に色分けで重なります。招待されたときは、そのリンクを開いてください。';
   if (!G || !G.on()) return;
   const me = GR.me(), owner = G.g.owner === me, ms = G.members();
@@ -639,6 +640,24 @@ function grPaintBox() {
   const inp = $('#grMyName'); if (document.activeElement !== inp) inp.value = G.name(me);
   const gn = $('#grGName'); $('#grNameRow').hidden = !owner; if (document.activeElement !== gn) gn.value = G.g.name || '';
   $('#grWhat').textContent = `メモは基本「自分だけ」です。「${G.g.name}」に見えるのは、書くときの「共有」で「${G.g.name}」を選んだメモと、日のページの「この日を共有」で選んだ日（その日のメモと通った町）だけ。正確な位置と道の線は出ません。`;
+}
+
+/* 家の町 (v2.28.0): up to 3 towns that never go to a group — their memos (even ones chosen to share) and the
+   towns passed on a shared day. Set from where you are (at home), in 設定 → グループ. */
+function homePaint(on) {
+  const box = $('#grHome'); if (!box) return;
+  box.hidden = !on; if (!on) return;
+  const hs = [...Store.places].filter(([k, p]) => p.h && k[0] === 't').map(([k]) => k);
+  $('#grHomeTxt').textContent = hs.length ? '家の町のメモと、そこを通ったことは、グループに出しません（共有を選んでも、日を共有しても）。'
+    : '家のある町を決めておくと、そこのメモと、そこを通ったことは、グループに出しません（共有を選んでも、日を共有しても）。家にいるときに押してください。';
+  const L = $('#grHomeList'); L.textContent = '';
+  hs.forEach(k => {
+    const row = el2('div', 'mem home'); row.append(el2('span', '', placeLabel(k)));
+    row.append(mkBtn('はずす', '', () => { Store.setHome(k, false); homePaint(true); toast(`${placeName(k)} を、家の町からはずしました`); }));
+    L.appendChild(row);
+  });
+  $('#grHomeAdd').hidden = hs.length >= 3;
+  $('#grHomeAdd').textContent = hs.length ? 'いまいる町も、家の町にする' : 'いまいる町を、家の町にする';
 }
 
 let confirmPublic = false;
