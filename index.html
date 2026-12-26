@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=80292e66e4">
+<link rel="stylesheet" href="css/app.css?v=56de81ad57">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -22,7 +22,7 @@
   <g id="gPref"></g>
   <rect id="inset"/>
   <g id="gMuni"></g>
-  <g id="gTown" clip-path="url(#clipMuni)"><g id="gCells"></g><path id="tBorder"/></g>
+  <g id="gTown" clip-path="url(#clipMuni)"><g id="gCells"></g><path id="nextFill"/><path id="tBorder"/><path id="nextEdge"/></g>
   <path id="muniEdge"/>
   <path id="tDots" class="dot"/>
   <path id="selp" clip-path="url(#clipMuni)"/>
@@ -73,6 +73,7 @@
 <div id="first"><button type="button" id="firstGo">いまいる町を、ぬる</button><button type="button" id="firstMap">地図から、えらぶ</button><button type="button" id="firstKeep" hidden>ブラウザで使っていた記録を、ここに移す ›</button></div>
 <button type="button" id="okPill" hidden>おかえりなさい。今日をふりかえる ›</button>
 <div id="keepPill" role="status" hidden><p id="keepTxt"></p><div class="acts"><button type="button" class="btn" id="keepGo">やり方を見る</button><button type="button" class="btn ghost" id="keepLater">あとで</button></div></div>
+<div id="nextCard" hidden><div class="hd"><span>次は、となりの まだの町</span><button type="button" id="nextX" aria-label="閉じる">×</button></div><div id="nextList"></div></div>
 <div id="bkPill" role="status" hidden><p id="bkTxt"></p><div class="acts"><button type="button" class="btn" id="bkGo">バックアップする</button><button type="button" class="btn ghost" id="bkLater">あとで</button></div></div>
 <div id="replay" aria-live="polite"><span class="clk">--:--</span><span class="txt"></span><button type="button" aria-label="たどるのをやめる">■</button></div>
 <div id="hlbar"><span></span><button aria-label="ハイライトを消す">×</button></div>
@@ -236,15 +237,15 @@
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.26.0', VERSION_DATE = '2026.12.26';
+const VERSION = '2.27.0', VERSION_DATE = '2026.12.26';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
-<script src="js/parts.js?v=ef431be3db"></script>
+<script src="js/parts.js?v=f981b095a0"></script>
 <script src="js/records.js?v=2b6c09d512"></script>
 <script src="js/sync.js?v=066e547c90"></script>
-<script src="js/map.js?v=baf4819968"></script>
+<script src="js/map.js?v=b563960c92"></script>
 <script src="js/memo.js?v=13dab905f8"></script>
-<script src="js/screens.js?v=184c497c1d"></script>
+<script src="js/screens.js?v=a4e590f89c"></script>
 <script src="js/start.js?v=86e2528620"></script>
 </body>
 </html>
