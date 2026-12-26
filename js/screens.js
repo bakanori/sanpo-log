@@ -84,7 +84,7 @@ function nearest(feats, lng, lat, oki) {
 async function locate() {
   const pos = await getPos();
   const r = await whereIs(pos.lng, pos.lat);
-  me = { ...pos, x: r.p[0], y: r.p[1], t: Date.now() };
+  me = { ...pos, x: r.p[0], y: r.p[1], t: Date.now(), nm: r.name };
   drawMe();
   return { pc: r.pc, mc: r.mc, key: r.key, name: r.name, loc: [+pos.lat.toFixed(5), +pos.lng.toFixed(5), Math.round(pos.acc)] };
 }
@@ -118,12 +118,26 @@ const metersToUnits = (m, lat) => m / (1113.2 * Math.cos(lat * Math.PI / 180));
    place was last found it says さっき ここ (white): not 「いま」 for a place you may have left. ◎, or the next fix on a
    walk, makes it いま again. It can't be pressed, and the names on the map keep clear of it (drawLabels). */
 const HERE_OLD = 10 * 6e4;
+let hereAt = '', hereNm = '';
+function hereName() {   // v2.31.0: the town you are in (when its city is open on the map), else the name ◎ found
+  const at = `${me.x},${me.y},${townData ? townData.mc : ''}`;
+  if (at === hereAt) return hereNm;
+  hereAt = at; hereNm = me.nm || '';
+  const F = townData && D.muni[townData.mc];
+  if (F && (F.parts || []).some(q => me.x >= q.bb[0] && me.x <= q.bb[2] && me.y >= q.bb[1] && me.y <= q.bb[3] && inside([me.x, me.y], q.ring))) {
+    let bd = Infinity;
+    for (const t of townData.towns) for (const p of t.pts) { const d = (p[0] - me.x) ** 2 + (p[1] - me.y) ** 2; if (d < bd) { bd = d; hereNm = t.n; } }
+  }
+  return hereNm;
+}
 function placeHere() {
   const e = $('#here'); if (!e) return;
   if (!me) { e.hidden = true; return; }
-  const [sx, sy] = toScreen(me.x, me.y), old = Date.now() - (me.t || 0) > HERE_OLD;
+  const [sx, sy] = toScreen(me.x, me.y), old = Date.now() - (me.t || 0) > HERE_OLD, nm = hereName();
   e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
-  if (e.hidden || e.classList.contains('old') !== old) { e.classList.toggle('old', old); e.firstElementChild.textContent = old ? 'さっき ここ' : 'いま ここ'; }
+  const b = e.querySelector('b'), m = e.querySelector('em');
+  if (e.hidden || e.classList.contains('old') !== old) { e.classList.toggle('old', old); b.textContent = old ? 'さっき ここ' : 'いま ここ'; }
+  if (m.textContent !== nm) m.textContent = nm;   // いま ここ　横網一丁目: the name the dot would have had
   e.hidden = false;
 }
 setInterval(placeHere, 30000);   // いま → さっき, even when nothing moves
@@ -518,25 +532,21 @@ async function keepAsk() {
 }
 const keepSafe = () => env().standalone || kept;
 function keepRead() { let s = { n: 0, at: 0 }; try { s = Object.assign(s, JSON.parse(localStorage.getItem(KEEP) || '{}')); } catch (e) {} return s; }
-let keepTries = 0, keepN = 0;
-function keepPill() {
-  const p = $('#keepPill'); if (!p || !p.hidden) return;
-  const e = env(); if (!e.phone || keepSafe()) return;
-  if (!Store.notes.size && !Store.places.size) return;   // nothing to keep yet
+let keepN = 0;
+function keepPill() {   // returns true when it came out (Notice: one card an opening)
+  const p = $('#keepPill'); if (!p || !p.hidden) return false;
+  const e = env(); if (!e.phone || keepSafe()) return false;
+  if (!Store.notes.size && !Store.places.size) return false;   // nothing to keep yet
   const s = keepRead();
-  if (s.n >= 2 || (s.n === 1 && launches - s.at < 3)) return;   // the second (last) time: three openings later
-  const b = document.body.classList;
-  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#bkPill').hidden || !$('#okPill').hidden || !$('#monPill').hidden) {
-    if (++keepTries < 15) setTimeout(keepPill, 20000);   // busy now: a little later (closing a panel also asks again)
-    return;
-  }
+  if (s.n >= 2 || (s.n === 1 && launches - s.at < 3)) return false;   // the second (last) time: three openings later
+  if (Notice.busy() || Notice.out()) return false;   // busy, or another card is out: Notice asks again (v2.31.0)
   const t = $('#keepTxt'); t.textContent = '';
   t.appendChild(el2('b', '', 'ホーム画面に、置きましょう')); t.appendChild(document.createElement('br'));
   t.appendChild(document.createTextNode(e.ios ? 'Safari のままだと、7日開かない間に記録が消えることがあります（iPhone のきまり）。ホーム画面から開けば、消えません。'
     : 'ホーム画面に置くと、記録が消えにくくなり、アプリのように開けます。'));
   keepN = s.n + 1;
   try { localStorage.setItem(KEEP, JSON.stringify({ n: keepN, at: launches })); } catch (x) {}
-  p.hidden = false;
+  p.hidden = false; return true;
 }
 $('#keepGo').onclick = () => {
   $('#keepPill').hidden = true; $('#bData').onclick();
@@ -935,27 +945,22 @@ async function unbackedPhotos() {   // photos on this device that no backup hold
   return ks.filter(k => after.has(k)).length;
 }
 // once a month, when photos are waiting: a quiet card above the buttons (never while walking or writing)
-let bkTries = 0;
-async function backupPill() {
-  const p = $('#bkPill'); if (!p || !p.hidden) return;
+async function backupPill() {   // returns true when it came out
+  const p = $('#bkPill'); if (!p || !p.hidden) return false;
   let later = 0; try { later = +localStorage.getItem(BK_LATER) || 0; } catch (e) {}
-  if (Date.now() - later < 7 * 864e5) return;
+  if (Date.now() - later < 7 * 864e5) return false;
   const MONTH = 30 * 864e5, n = await unbackedPhotos();
-  if (!n) return;
-  if (lastOut && Date.now() - lastOut < MONTH) return;
+  if (!n) return false;
+  if (lastOut && Date.now() - lastOut < MONTH) return false;
   if (!lastOut) {   // never backed up: once the first photo memo is a month old, or ten photos are waiting
     const ds = [...Store.notes.values()].filter(x => x.im && x.im.length).map(x => Date.parse(x.d + 'T12:00:00'));
-    if (!(n >= 10 || (ds.length && Date.now() - Math.min(...ds) >= MONTH))) return;
+    if (!(n >= 10 || (ds.length && Date.now() - Math.min(...ds) >= MONTH))) return false;
   }
-  const b = document.body.classList;
-  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#okPill').hidden || !$('#keepPill').hidden || !$('#monPill').hidden) {
-    if (++bkTries < 15) setTimeout(backupPill, 20000);   // busy now: ask again a little later
-    return;
-  }
+  if (Notice.busy() || Notice.out()) return false;   // busy, or another card is out: Notice asks again (v2.31.0)
   const m = lastOut ? Math.max(1, Math.floor((Date.now() - lastOut) / MONTH)) : 0;
   $('#bkTxt').textContent = lastOut ? `前のバックアップから${m}か月たちました。まだの写真が${n}枚あります。` : `まだ一度もバックアップしていません。この端末にだけある写真が${n}枚あります。`;
   photoInfo();   // read the photos now, so one tap can save them
-  p.hidden = false;
+  p.hidden = false; return true;
 }
 $('#bkGo').onclick = () => {
   if (!Object.keys(exportThumbs).length) { $('#bData').onclick(); setTimeout(() => $('#mBackup').scrollIntoView({ block: 'start', behavior: 'smooth' }), 300); return; }   // photos not read yet: open the backup in 設定
@@ -980,27 +985,22 @@ function monthSum(m) {   // m: 'YYYY-MM'
   const fresh = [...first].filter(([, d]) => d.startsWith(m)).map(([k]) => k);
   return { days: days.length, memos, km, towns: fresh.length, keys: uniq([...keys, ...fresh]) };
 }
-let monTries = 0;
-function monthPill(now) {
-  const p = $('#monPill'); if (!p || !p.hidden) return;
-  const t = typeof now === 'string' ? now : today(); if (+t.slice(8, 10) > 15) return;   // 月はじめ: by the 15th
+function monthPill(now) {   // returns true when it came out
+  const p = $('#monPill'); if (!p || !p.hidden) return false;
+  const t = typeof now === 'string' ? now : today(); if (+t.slice(8, 10) > 15) return false;   // 月はじめ: by the 15th
   let y = +t.slice(0, 4), mo = +t.slice(5, 7) - 1; if (!mo) { y--; mo = 12; }
   const m = `${y}-${String(mo).padStart(2, '0')}`;
   let seen = ''; try { seen = localStorage.getItem(MON) || ''; } catch (e) {}
-  if (seen >= m) return;
-  const s = monthSum(m); if (!s.days) return;
-  const b = document.body.classList;
-  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#keepPill').hidden || !$('#bkPill').hidden || !$('#okPill').hidden) {
-    if (++monTries < 15) setTimeout(() => monthPill(now), 20000);   // busy now: a little later
-    return;
-  }
+  if (seen >= m) return false;
+  const s = monthSum(m); if (!s.days) return false;
+  if (Notice.busy() || Notice.out()) return false;   // busy, or another card is out: Notice asks again (v2.31.0)
   try { localStorage.setItem(MON, m); } catch (e) {}   // once
   const M = mo + '月', tx = $('#monTxt'); tx.textContent = '';
   tx.appendChild(el2('b', '', `${M}は、${s.days}日 歩きました`)); tx.appendChild(document.createElement('br'));
   tx.appendChild(el2('span', 'nums', [s.towns ? `新しい町 ${s.towns}` : '', s.memos ? `メモ ${s.memos}` : '', s.km ? fmtKm(s.km) : ''].filter(Boolean).join(' · ')));
   const go = $('#monGo'); go.textContent = `${M}の町を見る`;
   go.onclick = () => { p.hidden = true; const keys = s.keys.filter(k => okKey(k)); if (!keys.length) return; setHighlight({ kind: 'month', label: `${M}の散歩`, keys }); focusKeys(keys, false); fitTowns(keys); };
-  p.hidden = false;
+  p.hidden = false; return true;
 }
 function fitTowns(keys, n = 0) {   // all in one city: once it is open, come close to those towns (not past street level)
   const ts = keys.filter(k => k[0] === 't'), mc = ts.length === keys.length && uniq(ts.map(k => k.slice(1, 6)));
@@ -1014,10 +1014,29 @@ function fitTowns(keys, n = 0) {   // all in one city: once it is open, come clo
   if (T.s < V.s) flyTo(T, 800);   // only closer
 }
 $('#monLater').onclick = () => { $('#monPill').hidden = true; Next.soon(300); };
-keepAsk().then(() => { keepFirst(); setTimeout(keepPill, 2500); });   // v2.25.0: before the backup card (losing everything first)
-setTimeout(monthPill, 3500);
-setTimeout(backupPill, 4000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(keepPill, 1200); setTimeout(monthPill, 1400); setTimeout(backupPill, 1500); } });
+/* ---------- お知らせは、開くたびに1枚まで (v2.31.0) ----------
+   The cards at the bottom used to take turns, so one opening could bring two or three. Now an opening (starting
+   the app, or coming back to it after 10 minutes away) brings at most one: the first, in this order, that has
+   something to say — 記録を守る → バックアップ → おかえり → 月はじめのまとめ. The others wait for the next opening.
+   次は、となりの町 is not one of them: it belongs to a city's map, and steps aside while a card is out. */
+const Notice = {
+  done: false, away: 0, tries: 0,
+  busy() { const b = document.body.classList; return b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || !!Rec.st || $('#modal').classList.contains('open'); },
+  out() { return ['#keepPill', '#bkPill', '#okPill', '#monPill'].some(s => !$(s).hidden); },
+  async run() {
+    if (this.done) return;
+    if (this.out()) { this.done = true; return; }
+    if (this.busy()) { if (++this.tries < 15) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), 20000); } return; }   // writing, walking: later
+    for (const f of [keepPill, backupPill, okaeriPill, monthPill]) if (await f()) { this.done = true; return; }
+  },
+  soon(ms) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), ms); }
+};
+keepAsk().then(() => { keepFirst(); Notice.soon(2500); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { Notice.away = Date.now(); return; }
+  if (Notice.away && Date.now() - Notice.away > 10 * 6e4) { Notice.done = false; Notice.tries = 0; if (!okaeriOn()) $('#okPill').hidden = true; }   // back after a while: a new opening (yesterday's おかえり goes)
+  Notice.soon(1200);
+});
 async function photoInfo() {
   const es = (await Thumbs.entries()).filter(([, v]) => v.d);
   exportThumbs = {}; exportSmall = {}; let big = 0, small = 0;
