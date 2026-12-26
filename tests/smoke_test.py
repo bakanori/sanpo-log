@@ -238,11 +238,15 @@ async def app(b, phone, base):
       flyTo({ cx: s.x, cy: s.y, s: V.s / 6 }, 10); await wait(700);
       const names = [...document.querySelectorAll('#gLabel text.st')].map(t => t.textContent);
       a.push(names.length > 0 && names.every(n => n.endsWith('駅')), names.includes('鎌倉駅'));
+      go('13101'); await wait(3500); flyTo({ cx: V.cx, cy: V.cy, s: 12 / (1113.2 * Math.cos(townData.towns[0].ll[1] * Math.PI / 180)) }, 10); await wait(700);   // v2.31.0: many stations: from afar (12 m a pixel) their dots wait
+      const q = [Rail.sts.length > 20, $('#gTown').classList.contains('stq'), getComputedStyle($('#railSt')).display];
+      const t = Rail.sts[0]; flyTo({ cx: t.x, cy: t.y, s: V.s / 5 }, 10); await wait(700); q.push($('#gTown').classList.contains('stq'), getComputedStyle($('#railSt')).display);
+      a.push(q.join());
       go('14'); await wait(2500);
       a.push([Rail.mc, !!$('#railLine').getAttribute('d')]);
       go('14204'); await wait(2500);
       return a; }""")
-    check(f'{tag}: 線路と駅 — only on the map of a city: its lines and stations, names when close, nothing to press', r[:5] == ['14204', True, True, 'none', 'none'] and r[5] == 0 and r[6] and r[7] and r[8] == [None, False], r)
+    check(f'{tag}: 線路と駅 — only on the map of a city: its lines and stations (many: dots wait until close), names when close, nothing to press', r[:5] == ['14204', True, True, 'none', 'none'] and r[5] == 0 and r[6] and r[7] and r[8] == 'true,true,none,false,inline' and r[9] == [None, False], r)
     # v2.30.0 いま ここ: a bubble over where you are (it moves with the map, names keep clear, nothing to press); さっき ここ after 10 minutes
     r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms));
       ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id));
@@ -250,13 +254,34 @@ async def app(b, phone, base):
       me = { lat: t.ll[1], lng: t.ll[0], acc: 20, x, y, t: Date.now() }; drawMe(); flyTo({ cx: x, cy: y, s: V.s / 4 }, 10); await wait(700);
       const box = () => $('#here span').getBoundingClientRect(), [sx, sy] = toScreen(x, y), b = box();
       const hit = [...document.querySelectorAll('#gLabel text')].some(e => { const q = e.getBoundingClientRect(); return q.left < b.right && q.right > b.left && q.top < b.bottom && q.bottom > b.top; });
-      const a = [$('#here').hidden, $('#here span').textContent, Math.abs(b.left + b.width / 2 - sx) < 2 && b.bottom < sy, getComputedStyle($('#here')).pointerEvents, hit];
+      const a = [$('#here').hidden, $('#here b').textContent + '|' + ($('#here em').textContent === t.n), Math.abs(b.left + b.width / 2 - sx) < 2 && b.bottom < sy, getComputedStyle($('#here')).pointerEvents, hit];
       flyTo({ cx: V.cx + 40 * V.s, cy: V.cy, s: V.s }, 10); await wait(300);
       a.push(Math.abs(box().left + box().width / 2 - toScreen(x, y)[0]) < 2);   // moves with the map
-      me.t = Date.now() - 11 * 6e4; placeHere(); a.push([$('#here span').textContent, $('#here').classList.contains('old')]);
+      me.t = Date.now() - 11 * 6e4; placeHere(); a.push([$('#here b').textContent, $('#here').classList.contains('old')]);
       me = null; drawMe(); a.push($('#here').hidden);
       me = keep; drawMe(); return a; }""")
-    check(f'{tag}: いま ここ — a bubble over where you are, moving with the map, names keep clear, nothing to press; さっき ここ after 10 minutes', r == [False, 'いま ここ', True, 'none', False, True, ['さっき ここ', True], True], r)
+    check(f'{tag}: いま ここ — a bubble over where you are with its town, moving with the map, names keep clear, nothing to press; さっき ここ after 10 minutes', r == [False, 'いま ここ|true', True, 'none', False, True, ['さっき ここ', True], True], r)
+    # v2.31.0 お知らせは開くたびに1枚まで: in order 記録を守る → バックアップ → おかえり → 月はじめ; the first with something to say, then none
+    # until the next opening (back after 10 minutes); while writing or walking, it waits
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), real = [keepPill, backupPill, okaeriPill, monthPill], calls = [];
+      ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id));
+      ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true);
+      keepPill = () => { calls.push('keep'); return false; };
+      backupPill = async () => { calls.push('backup'); $('#bkPill').hidden = false; return true; };
+      okaeriPill = () => { calls.push('okaeri'); $('#okPill').hidden = false; return true; };
+      monthPill = () => { calls.push('month'); $('#monPill').hidden = false; return true; };
+      const a = [];
+      try {
+        Notice.done = false; await Notice.run(); a.push(calls.join());
+        $('#bkPill').hidden = true; await Notice.run(); a.push(calls.join());   // put away: nothing more this opening
+        Notice.away = Date.now() - 11 * 6e4; document.dispatchEvent(new Event('visibilitychange')); await wait(1500); a.push(calls.join());   // a new opening
+        $('#bkPill').hidden = true; Notice.done = false; calls.length = 0; jumpTo(D.towns['14204'][4].k); await wait(900);
+        await Notice.run(); a.push(calls.join() || 'waits');   // a page open: it waits
+        closePanel('sheet'); await wait(1300); a.push(calls.join());   // closed: now
+      } finally { [keepPill, backupPill, okaeriPill, monthPill] = real; ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true); Notice.done = true; }
+      return a; }""")
+    check(f'{tag}: お知らせは開くたびに1枚まで — 記録を守る → バックアップ → おかえり → 月はじめ, the first with something to say; the next opening again; waits while a page is open', r == ['keep,backup', 'keep,backup', 'keep,backup,keep,backup', 'waits', 'keep,backup'], r)
+
     # v2.28.0 月はじめのまとめ: early in a month, once — last month's days, new towns, memos; 「○月の町を見る」 lights them on the map
     r = await m.evaluate("""async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), T = D.towns['14204'], now = '2031-02-03';
