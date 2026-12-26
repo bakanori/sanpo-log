@@ -171,6 +171,7 @@ function paintPick() {   // 写真を選ぶ is on once photos are in; 写真の�
   b.classList.toggle('on', n > 0);
   l.textContent = '写真のリンク' + (nl ? ' ' + nl : ''); l.classList.toggle('on', nl > 0);
   l.setAttribute('aria-expanded', $('#fPhotoBox').classList.contains('open') ? 'true' : 'false');
+  if (typeof paintSave === 'function') paintSave();
 }
 
 const fTags = tagInput($('#fTags'), []);
@@ -346,6 +347,8 @@ function tagChips(tags) {
 }
 const fmtLoc = l => `${l[0].toFixed(4)}N ${l[1].toFixed(4)}E` + (l[2] ? ` ±${Math.round(l[2])}m` : '');
 const mkBtn = (txt, cls, fn, title) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = txt; if (title) b.title = title; b.onclick = fn; return b; };
+// a memo with only when and where (v2.28.0 ここ、だけ のこす): it reads 「ここに来た」
+const bareNote = n => !(n.t || n.x || (n.im && n.im.length) || +n.ph || (n.p && n.p.length) || n.s || n.w);
 function entryNode(n, opt = {}) {
   if (opt.other) return otherEntry(n, opt);
   const d = document.createElement('div'); d.className = 'entry'; d.dataset.id = n.id;
@@ -361,7 +364,8 @@ function entryNode(n, opt = {}) {
   if (sg.length) { const sh = whoChip(GR.me()); sh.firstChild.style.background = sg[0].color(GR.me()); sh.lastChild.textContent = '共有中'; sh.title = `「${sg.map(G => G.g.name).join('」「')}」に共有しています`; meta.appendChild(sh); }
   const pl = d.querySelector('.pl');
   if (opt.place) { pl.appendChild(mkBtn(placeLabel(n.k) + ' ›', 'plink', () => jumpTo(n.k, n.id))); } else pl.remove();
-  d.querySelector('.t').textContent = n.t || (n.x ? '' : n.w ? withText(n) : (n.im || []).length ? '（写真だけ）' : '（メモなし）');
+  d.querySelector('.t').textContent = n.t || (n.x ? '' : n.w ? withText(n) : (n.im || []).length ? '（写真だけ）' : bareNote(n) ? 'ここに来た' : '（メモなし）');
+  if (bareNote(n)) d.querySelector('.t').classList.add('bare');
   if (n.w && n.t) d.querySelector('.t').before(el2('div', 'wline', withText(n)));
   d.querySelector('.dx').textContent = n.x || '';
   if (n.s) d.querySelector('.shr').appendChild(shopChip(n.s, n.k)); else d.querySelector('.shr').remove();
@@ -424,7 +428,8 @@ function otherEntry(n, opt) {   // someone else's memo in the group: read only, 
   const dt = document.createElement('span'); dt.className = 'd'; dt.textContent = fmtDay(n.d) + (n.at ? '  ' + n.at : ''); meta.appendChild(dt);
   const pl = d.querySelector('.pl');
   if (opt.place) pl.appendChild(mkBtn(placeLabel(n.k) + ' ›', 'plink', () => jumpTo(n.k, n.id, n.by))); else pl.remove();
-  d.querySelector('.t').textContent = n.t || (n.x ? '' : withText(n));
+  d.querySelector('.t').textContent = n.t || (n.x ? '' : withText(n) || (bareNote(n) ? 'ここに来た' : ''));
+  if (bareNote(n)) d.querySelector('.t').classList.add('bare');
   if (n.w && n.t) d.querySelector('.t').before(el2('div', 'wline', withText(n)));
   d.querySelector('.dx').textContent = n.x || '';
   d.querySelector('.dx').style.borderLeftColor = GR.color(n.by);
@@ -713,19 +718,24 @@ function paintShare() {
   const b = $('#fShare'); if (!b) return;
   const on = shareGids();
   shareChips(b, '共有', G => on.includes(G.gid), G => { setShareGids(!G ? [] : on.includes(G.gid) ? on.filter(x => x !== G.gid) : [...on, G.gid]); paintShare(); });
+  const k = formKey || (S.sel && S.sel.key);
+  if (!b.hidden && k && isHome(k)) b.appendChild(el2('span', 'homeno', '家の町なので、グループには出ません'));
   b.title = on.length ? '今日はこの選び方のまま。明日になると「自分だけ」に戻ります' : '';
   paintSave();
 }
 function paintSave() {   // when what you write will also reach a group, the button says so
   const f = $('#sForm'), txt = $('#fText').value + ' ' + $('#fDetail').value;
   let ft = []; try { ft = fTags.get(); } catch (e) {}
-  const tags = [...ft, ...hashtags(txt)], on = shareGids();
-  const to = GR.live().filter(G => on.includes(G.gid) || tags.some(t => G.gtags().includes(t)));
-  $('#fSave').textContent = to.length ? `のこす（${to.map(gLabel).join('・')}にも）` : 'のこす';
+  const tags = [...ft, ...hashtags(txt)], on = shareGids(), k = formKey || (S.sel && S.sel.key);
+  const to = k && isHome(k) ? [] : GR.live().filter(G => on.includes(G.gid) || tags.some(t => G.gtags().includes(t)));   // 家の町: to no group
+  const empty = !txt.trim() && !(typeof formThumbs !== 'undefined' && formThumbs.length) && !parseLinks($('#fLinks').value).length && !formShop;
+  const go = empty ? 'ここ、だけ のこす' : 'のこす';   // v2.28.0: nothing written — when and where are kept (a walk goes on)
+  $('#fSave').textContent = to.length ? `${go}（${to.map(gLabel).join('・')}にも）` : go;
+  $('#fSave').classList.toggle('bare', empty);
   f.classList.toggle('sharing', !!to.length);
   if (to.length) f.style.setProperty('--gc', to[0].color(GR.me())); else f.style.removeProperty('--gc');
 }
-['#fText', '#fDetail'].forEach(id => $(id).addEventListener('input', () => { if (GR.anyOn()) paintSave(); }));
+['#fText', '#fDetail'].forEach(id => $(id).addEventListener('input', () => paintSave()));
 $('#sForm').onsubmit = ev => {
   ev.preventDefault();
   if (!S.sel) return;
@@ -737,7 +747,6 @@ $('#sForm').onsubmit = ev => {
   const t = T.text || (shop && shop.n) || '', x = X.text;
   const shareTo = GR.live().filter(G => shareGids().includes(G.gid));
   const tags = uniq([...(pc ? fTags.get() : []), ...hashtags(t + ' ' + x), ...shareTo.map(G => G.gtag())]);
-  if (!t && !x && !links.length && !formThumbs.length && !shop) { $('#fText').focus(); toast('メモを書いてください'); return; }
   const custom = pc || $('#fWhenRow').classList.contains('open') || !!composeDay;   // phone: only when ◷ was opened (or written from a day)
   const d = custom ? ($('#fDate').value || today()) : today();
   const at = custom && $('#fTime').value ? $('#fTime').value : (d === today() ? nowHM() : '');
@@ -1165,7 +1174,7 @@ function setFormShop(s, k) {
   formShop = s ? { ...s, k: k || (S.sel && S.sel.key) } : null;
   if (!s && was && was.ll && formLoc && formLoc[0] === was.ll[0] && formLoc[1] === was.ll[1]) setFormLoc(null);   // its position leaves with it
   fShop.show(formShop, formShop && formShop.k);
-  paintWhere();
+  paintWhere(); paintSave();
 }
 const fShop = shopField({
   name: () => firstLine($('#fText').value),
