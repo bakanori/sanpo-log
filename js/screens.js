@@ -1021,13 +1021,14 @@ $('#monLater').onclick = () => { $('#monPill').hidden = true; Next.soon(300); };
    次は、となりの町 is not one of them: it belongs to a city's map, and steps aside while a card is out. */
 const Notice = {
   done: false, away: 0, tries: 0,
-  busy() { const b = document.body.classList; return b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || !!Rec.st || $('#modal').classList.contains('open'); },
+  busy() { const b = document.body.classList; return b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || !!Rec.st || $('#modal').classList.contains('open') || this.undo(); },
+  undo() { const t = $('#toast').classList; return t.contains('show') && t.contains('act'); },   // v2.31.1: a notice with もどす is up — a card would come under it
   out() { return ['#keepPill', '#bkPill', '#okPill', '#monPill'].some(s => !$(s).hidden); },
   async run() {
     if (this.done) return;
     if (this.out()) { this.done = true; return; }
-    if (this.busy()) { if (++this.tries < 15) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), 20000); } return; }   // writing, walking: later
-    for (const f of [keepPill, backupPill, okaeriPill, monthPill]) if (await f()) { this.done = true; return; }
+    if (this.busy()) { if (++this.tries < 15) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), this.undo() ? 6000 : 20000); } return; }   // writing, walking: later; もどす: once it is gone
+    for (const f of [keepPill, backupPill, okaeriPill, monthPill]) if (await f()) { this.done = true; if ($('#toast').classList.contains('show')) toastSpot(); return; }
   },
   soon(ms) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), ms); }
 };
