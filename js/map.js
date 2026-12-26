@@ -499,7 +499,7 @@ async function firstTown() {
     const r = await locate();
     started();
     jumpTo(r.key);
-    setTimeout(() => { if (!isV(r.key)) Store.setVisited(r.key, true); burst(r.key); toast(`これが、あなたの1町目。${r.key[0] === 't' ? r.name : placeName(r.key)}`, 4200); }, 1300);
+    setTimeout(() => { if (!isV(r.key)) Store.setVisited(r.key, true); burst(r.key); toast(`あなたの1町目。${r.key[0] === 't' ? r.name : placeName(r.key)}`, 4200); }, 1300);
   } catch (e) { geoErr(e, firstTown); }
   finally { locBusy = false; b.disabled = false; b.textContent = 'いまいる町を、ぬる'; }
 }
