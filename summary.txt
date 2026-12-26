@@ -1,0 +1,3 @@
+FAILED  small — iPhone SE (3rd generation) (iOS26.5)
+FAILED  standard — iPhone 17 (iOS26.5)
+FAILED  large — iPhone 17 Pro Max (iOS26.5)

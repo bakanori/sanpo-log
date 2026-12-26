@@ -1,0 +1,10 @@
+screen 375×667 pt, site https://bakanori.github.io/sanpo-log/
+closed a Safari tip
+Safari: the first screen (いまいる町を、ぬる)
+asked: "“⁦bakanori.github.io⁩” Would Like to Use Your Location" → Allow
+Safari: city map; ホーム画面に、置きましょう card: false
+さんぽ button not found
+pinch: scale 200 m → 200 m; 設定 stayed: false
+drag: 設定 stayed: false
+Safari menu: More
+added to the home screen
