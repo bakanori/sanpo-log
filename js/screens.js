@@ -84,7 +84,7 @@ function nearest(feats, lng, lat, oki) {
 async function locate() {
   const pos = await getPos();
   const r = await whereIs(pos.lng, pos.lat);
-  me = { ...pos, x: r.p[0], y: r.p[1] };
+  me = { ...pos, x: r.p[0], y: r.p[1], t: Date.now() };
   drawMe();
   return { pc: r.pc, mc: r.mc, key: r.key, name: r.name, loc: [+pos.lat.toFixed(5), +pos.lng.toFixed(5), Math.round(pos.acc)] };
 }
@@ -114,8 +114,21 @@ async function whereIs(lng, lat) {
   return { pc, mc, p, key: ti >= 0 ? towns[ti].k : 'm' + mc, name: ti >= 0 ? towns[ti].n : D.muni[mc].n };
 }
 const metersToUnits = (m, lat) => m / (1113.2 * Math.cos(lat * Math.PI / 180));
+/* いま ここ (v2.30.0): a small black bubble over where you are, so the dot reads at a glance. Ten minutes after the
+   place was last found it says さっき ここ (white): not 「いま」 for a place you may have left. ◎, or the next fix on a
+   walk, makes it いま again. It can't be pressed, and the names on the map keep clear of it (drawLabels). */
+const HERE_OLD = 10 * 6e4;
+function placeHere() {
+  const e = $('#here'); if (!e) return;
+  if (!me) { e.hidden = true; return; }
+  const [sx, sy] = toScreen(me.x, me.y), old = Date.now() - (me.t || 0) > HERE_OLD;
+  e.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
+  if (e.hidden || e.classList.contains('old') !== old) { e.classList.toggle('old', old); e.firstElementChild.textContent = old ? 'さっき ここ' : 'いま ここ'; }
+  e.hidden = false;
+}
+setInterval(placeHere, 30000);   // いま → さっき, even when nothing moves
 function drawMe() {
-  const g = $('#gMe');
+  const g = $('#gMe'); placeHere();
   if (!me) { g.style.display = 'none'; return; }
   g.style.display = '';
   const a = $('#meAcc');
@@ -843,7 +856,7 @@ const Rec = {
   add(p) {
     const c = p.coords; if (!this.st || !c || c.accuracy > 60) return;
     const g = this.st.segs[this.st.segs.length - 1], q = [+c.latitude.toFixed(6), +c.longitude.toFixed(6), Date.now()], last = g[g.length - 1];
-    const xy = projLL(q); me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, x: xy[0], y: xy[1] }; drawMe();
+    const xy = projLL(q); me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, x: xy[0], y: xy[1], t: Date.now() }; drawMe();
     if (last && hav(last, q) < 10) return;
     g.push(q); this.save(); this.paint(); drawRec();
   },
