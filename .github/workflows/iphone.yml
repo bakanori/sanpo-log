@@ -1,0 +1,52 @@
+# iPhone check: the live site in real iOS Safari, in the iPhone simulator on GitHub's Mac (free for a public repository).
+# Runs after each publish (it never stops a publish), when its own files change, and by hand (Run workflow).
+# Photos and notes of each iPhone: the branch iphone-check (README.md there says what passed).
+name: iPhone check
+
+on:
+  workflow_run:
+    workflows: ["Build and publish"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['tests/ios/**', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      SITE: https://bakanori.github.io/sanpo-log/
+      OUT: ${{ github.workspace }}/iphone-out
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Tools (XcodeGen)
+        run: brew install xcodegen
+      - name: iPhone check (small · standard · large iPhone)
+        run: bash tests/ios/run.sh
+      - name: Keep the photos and notes (branch iphone-check)
+        if: always()
+        run: |
+          cd "$OUT" 2>/dev/null || exit 0
+          find . -name '*.log' -exec sh -c 'tail -n 300 "$1" > "$1.t" && mv "$1.t" "$1"' _ {} \;
+          {
+            echo "# iPhone check"; echo
+            echo "- site: $SITE"
+            echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID ($GITHUB_EVENT_NAME)"
+            echo "- commit: $GITHUB_SHA"; echo; echo '```'; cat summary.txt 2>/dev/null; echo '```'
+            for d in small standard large; do [ -f "$d/notes.txt" ] && { echo; echo "## $d — $(cat $d/device.txt)"; echo; sed 's/^/- /' "$d/notes.txt"; }; done
+          } > README.md
+          cat README.md >> "$GITHUB_STEP_SUMMARY"
+          git init -q -b iphone-check && git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "iPhone check $(date -u '+%F %H:%M') ($GITHUB_EVENT_NAME)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" iphone-check
