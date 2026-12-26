@@ -850,6 +850,7 @@ const Rec = {
   paint() {
     const b = $('#recBtn'), on = !!this.st;
     b.classList.toggle('on', on); document.body.classList.toggle('rec', on);
+    if (on !== this.was) { this.was = on; Next.soon(200); }   // 次は、となりの町 waits while you walk
     b.querySelector('span').innerHTML = on ? 'さんぽ中 <b></b>' : 'さんぽ<small>、はじめる</small>';
     if (on) b.querySelector('b').textContent = `${fmtKm(this.km())} · ${fmtDur(Math.round(this.mins()))}`;
     b.setAttribute('aria-label', on ? 'さんぽを、おわりにする' : 'さんぽの道のりを記録する');
