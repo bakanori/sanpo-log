@@ -988,3 +988,22 @@ body:not(.sp) #okPill,body:not(.sp) #keepPill,body:not(.sp) #bkPill,body:not(.sp
   body:not(.sp):is(.sheet-open,.wsheet-open,.drawer-open) #tools{right:calc(min(420px,50vw) + 94px)}
   body:not(.sp) #okPill,body:not(.sp) #keepPill,body:not(.sp) #bkPill,body:not(.sp) #nextCard{bottom:calc(96px + var(--safe-b))}
 }
+/* 月はじめのまとめ (v2.28.0): the same card as the others, once a month */
+#monPill{position:fixed;left:14px;right:14px;bottom:calc(172px + var(--safe-b));z-index:5;padding:14px 16px 12px;border-radius:14px;background:#fff;border:1px solid var(--hair);box-shadow:0 10px 30px rgba(0,0,0,.12);animation:rise var(--t-move) var(--ease-out) both}
+body:not(.sp) #monPill{left:auto;right:calc(22px + var(--safe-r));bottom:calc(110px + var(--safe-b));width:360px}
+#monPill p{font-size:14px;line-height:1.7;color:var(--ink);margin:0 0 10px}
+#monPill p b{font-size:17px;font-weight:700;letter-spacing:.02em}
+#monPill .nums{font-family:var(--mono);font-size:13px;letter-spacing:.04em;color:var(--mute)}
+#monPill .acts{display:flex;gap:8px;flex-wrap:wrap}
+#monPill .btn{min-height:44px;font-size:13px}
+body.first #monPill,body.sheet-open #monPill,body.wsheet-open #monPill,body.drawer-open #monPill,body.rec #monPill{display:none}
+body:has(#monPill:not([hidden])) #nextCard,body:has(#monPill:not([hidden])) #okPill{display:none}
+body.sp:has(#hlbar.on) #monPill{bottom:calc(236px + var(--safe-b))}
+@media (max-height:520px) and (min-width:721px){body:not(.sp) #monPill{bottom:calc(96px + var(--safe-b))}}
+/* ここ、だけ のこす (v2.28.0): a memo of when and where only */
+.entry .t.bare{color:var(--mute)}
+/* 家の町 (v2.28.0) */
+#grHome .anote{font-size:13px;line-height:1.7;color:var(--mute);margin:6px 0 4px}
+#grHome .mem span{flex:1}
+#grHome .mem button{min-height:44px;padding:0 12px;font-size:13px;color:var(--ink)}
+#fShare .homeno{font-size:12px;color:var(--mute);margin-left:4px}
