@@ -226,6 +226,34 @@ async def app(b, phone, base):
       return a; }""")
     ok = r[0] == [True] * 5 and r[1][:2] == [True, True] and r[1][2] == 'none' and r[2] == 'none' and r[3] == [True, True] and r[4] is True
     check(f'{tag}: 次は、となりの町 — the not-yet towns that touch a walked one (3 at most), dotted; one press opens it; not on a walk; × puts it away until one more town', ok, r)
+    # v2.28.0 月はじめのまとめ: early in a month, once — last month's days, new towns, memos; 「○月の町を見る」 lights them on the map
+    r = await m.evaluate("""async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), T = D.towns['14204'], now = '2031-02-03';
+      ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id));
+      ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true); localStorage.removeItem('sanpo-month');
+      Store.putNote({ id: 'mo1', k: T[40].k, d: '2031-01-05', t: '一月の朝' }); Store.putNote({ id: 'mo2', k: T[41].k, d: '2031-01-05', t: 'パン' }); Store.putNote({ id: 'mo3', k: T[40].k, d: '2031-01-20', t: 'また' });
+      await wait(300); monthPill(now);
+      const a = [!$('#monPill').hidden, $('#monTxt').textContent, $('#monGo').textContent];
+      $('#monGo').click(); await wait(400);
+      a.push([$('#hlbar').classList.contains('on'), $('#hlbar span').textContent]);
+      $('#hlbar button').click(); monthPill(now); a.push($('#monPill').hidden);   // once
+      $('#monPill').hidden = true; localStorage.removeItem('sanpo-month'); monthPill('2031-02-20'); a.push($('#monPill').hidden);   // not after the 15th
+      ['mo1', 'mo2', 'mo3'].forEach(id => Store.delNote ? Store.delNote(id) : Store.notes.delete(id)); Store.commit(); localStorage.setItem('sanpo-month', '2031-01');
+      return a; }""")
+    ok = r[0] and r[1] == '1月は、2日 歩きました新しい町 2 · メモ 3' and r[2] == '1月の町を見る' and r[3] == [True, '1月の散歩 · 2'] and r[4] and r[5]
+    check(f'{tag}: 月はじめのまとめ — once, early in the month: the days, new towns and memos of the month before; its towns light up on the map', ok, r)
+    # v2.28.0 ここ、だけ のこす: with nothing written the button says so, and keeps when and where; the memo reads 「ここに来た」
+    r = await m.evaluate("""async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), k = D.towns['14204'][7].k;
+      jumpTo(k); await wait(1200); plus(); await wait(500);
+      $('#fText').value = ''; $('#fLinks').value = ''; formThumbs = []; setFormShop(null); paintFormThumbs(); paintLinks(); await wait(100);   // what earlier checks left in the form
+      const a = [$('#fSave').textContent]; $('#fText').value = 'あ'; $('#fText').dispatchEvent(new Event('input')); a.push($('#fSave').textContent);
+      $('#fText').value = ''; $('#fText').dispatchEvent(new Event('input')); $('#fSave').click(); await wait(900);
+      const n = [...Store.notes.values()].find(x => x.k === k && !x.t);
+      a.push([!!n && !!n.d && (!!n.at || n.d !== today()), [...document.querySelectorAll('#sEntries .entry .t.bare')].map(e => e.textContent)]);
+      if (n) Store.delNote ? Store.delNote(n.id) : (Store.notes.delete(n.id), Store.commit());
+      closePanel('sheet'); await wait(300); return a; }""")
+    check(f'{tag}: ここ、だけ のこす — nothing written: the button says so, and keeps when and where; the memo reads ここに来た', r[0] == 'ここ、だけ のこす' and r[1] == 'のこす' and r[2][0] and r[2][1] == ['ここに来た'], r)
     if not phone:   # v2.27.0: ＋ is no longer on top of 設定 (the row 日本 · ノート · 設定 sits beside it), with a page open too
         r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
           const look = () => { const f = $('#fab').getBoundingClientRect(); return ['#bHome', '#bLog', '#bData'].some(s => hit(f, $(s).getBoundingClientRect())); };
@@ -419,6 +447,17 @@ async def together(b, base):   # a group: わたしも行った on someone's mem
     r = await m.evaluate("""() => { const n = [...Store.notes.values()].find(x => x.t === '家族だけ'), M = window.__FBMOCK.__store, [a, b] = GR.gids();
       return [M.has('groups/' + a + '/notes/u1_' + n.id), M.has('groups/' + b + '/notes/u1_' + n.id)]; }""")
     check('group: 共有 sends a memo only to the group chosen', r == [False, True], r)
+    # v2.28.0 家の町: a town set as home never goes to a group — its memos come off (even one chosen to share), a shared day leaves it out of the towns passed
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), n = [...Store.notes.values()].find(x => x.t === '家族だけ'), M = window.__FBMOCK.__store, [, b] = GR.gids(), k = n.k, G = GR.list.get(b);
+      const d = '2026-11-20', k6 = D.towns['14204'][6].k; Store.putWalk(d, { tw: [k, k6], tags: [G.gtag()] }); await wait(2500);
+      const a0 = [M.has('groups/' + b + '/notes/u1_' + n.id), (M.get('groups/' + b + '/walks/u1_' + d) || {}).tw];
+      Store.setHome(k, true); await wait(2500);
+      const a1 = [M.has('groups/' + b + '/notes/u1_' + n.id), (M.get('groups/' + b + '/walks/u1_' + d) || {}).tw, G.isShared(n)];
+      selectTown(5, false); await wait(600); plus(); await wait(400);
+      const lab = $('#fSave').textContent, note = $('#fShare').textContent; $('#cX').click(); await wait(300);
+      $('#bData').click(); await wait(700); const box = [!$('#grHome').hidden, $('#grHomeList').textContent.includes(D.towns['14204'][5].n)]; closePanel('modal'); await wait(300);
+      Store.setHome(k, false); Store.putWalk(d, { tw: [], tags: [] }); closePanel('sheet'); await wait(2500); return [a0[0], JSON.stringify(a0[1]) === JSON.stringify([k, k6]), a1[0], JSON.stringify(a1[1]) === JSON.stringify([k6]), a1[2], lab, note.includes('家の町なので'), box]; }""")
+    check('group: 家の町 — never to a group: its memos come off (even one chosen), a shared day leaves it out; 設定 shows it', r == [True, True, False, True, False, 'ここ、だけ のこす', True, [True, True]], r)
     # けす (v2.17.0): a line of あなたと opens my memo (lit); けす is beside なおす on my own memos only; it goes from the group too (and says so)
     await m.evaluate("() => { GR.view = GR.gids()[1]; GR.saveView(); groupIndex(); paintGroup(); changed(); closePanel('sheet'); openDrawer('group'); }"); await m.wait_for_timeout(800)
     rows = await m.evaluate("() => [[...document.querySelectorAll('#dBody .gln .gt')].map(b => b.textContent), document.querySelectorAll('#dBody .swd, #dBody .kesu').length]")
