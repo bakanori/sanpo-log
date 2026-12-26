@@ -1031,3 +1031,9 @@ body.ig-open #toast,body.ig-open.sheet-open #toast,body.ig-open.drawer-open #toa
 #here.old span::after{bottom:-5px;border-right:1px solid var(--hair);border-bottom:1px solid var(--hair)}
 @keyframes herePop{from{opacity:0;transform:translateX(-50%) translateY(4px) scale(.9)}}
 @media (prefers-reduced-motion:reduce){#here span{animation:none}}
+/* v2.31.0: いま ここ with the town's name; a city with many stations: their dots wait until you come close */
+#here span b{font-weight:700}
+#here span em{font-style:normal;font-weight:400;margin-left:7px;letter-spacing:.04em;opacity:.85}
+#here span em:empty{display:none}
+#here.old span em{opacity:1}
+#gTown.stq #railStR,#gTown.stq #railSt{display:none}
