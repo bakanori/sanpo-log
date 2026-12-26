@@ -325,7 +325,7 @@ function renderDrawer() {
           box.appendChild(hd);
           bl.ns.forEach(n => {
             const ln = mkBtn('', 'gln', () => { Pane.leave(); jumpTo(n.k, n.id, n.by); });
-            const tx = el2('span', 'gt', n.t || n.x || withText(n) || (shotCount(n) ? '（写真だけ）' : '（メモなし）'));
+            const tx = el2('span', 'gt', n.t || n.x || withText(n) || (shotCount(n) ? '（写真だけ）' : bareNote(n) ? 'ここに来た' : '（メモなし）'));
             ln.append(dots([n.by]), tx); const mk = phMark(n); if (mk) ln.appendChild(mk);
             box.appendChild(ln);
           });
@@ -513,7 +513,7 @@ function keepPill() {
   const s = keepRead();
   if (s.n >= 2 || (s.n === 1 && launches - s.at < 3)) return;   // the second (last) time: three openings later
   const b = document.body.classList;
-  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#bkPill').hidden || !$('#okPill').hidden) {
+  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#bkPill').hidden || !$('#okPill').hidden || !$('#monPill').hidden) {
     if (++keepTries < 15) setTimeout(keepPill, 20000);   // busy now: a little later (closing a panel also asks again)
     return;
   }
@@ -935,7 +935,7 @@ async function backupPill() {
     if (!(n >= 10 || (ds.length && Date.now() - Math.min(...ds) >= MONTH))) return;
   }
   const b = document.body.classList;
-  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#okPill').hidden || !$('#keepPill').hidden) {
+  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#okPill').hidden || !$('#keepPill').hidden || !$('#monPill').hidden) {
     if (++bkTries < 15) setTimeout(backupPill, 20000);   // busy now: ask again a little later
     return;
   }
@@ -953,9 +953,58 @@ $('#bkLater').onclick = () => {
   try { localStorage.setItem(BK_LATER, String(Date.now())); } catch (e) {}
   $('#bkPill').hidden = true; toast('1週間後に、もう一度お知らせします');
 };
+/* ---------- 月はじめのまとめ (v2.28.0) ----------
+   The first time the app opens in a new month (by the 15th), once: how last month went — the days walked, the towns
+   walked for the first time, memos, km. 「○月の町を見る」 lights that month's places on the map. Only after a month with a walk. */
+const MON = 'sanpo-month';
+function monthSum(m) {   // m: 'YYYY-MM'
+  const days = walkDays().filter(d => d.startsWith(m)), keys = [];
+  let memos = 0, km = 0;
+  days.forEach(d => { const ns = IX.byDate.get(d) || []; memos += ns.length; ns.forEach(n => keys.push(n.k)); km += +(Store.walks.get(d) || {}).km || 0; });
+  const first = new Map(), put = (k, d) => { const f = first.get(k); if (!f || d < f) first.set(k, d); };
+  for (const n of Store.notes.values()) if (n.k && n.k[0] === 't' && n.d) put(n.k, n.d);
+  for (const [k, p] of Store.places) if (k[0] === 't' && p.v && p.u) put(k, dayOf(p.u));
+  const fresh = [...first].filter(([, d]) => d.startsWith(m)).map(([k]) => k);
+  return { days: days.length, memos, km, towns: fresh.length, keys: uniq([...keys, ...fresh]) };
+}
+let monTries = 0;
+function monthPill(now) {
+  const p = $('#monPill'); if (!p || !p.hidden) return;
+  const t = typeof now === 'string' ? now : today(); if (+t.slice(8, 10) > 15) return;   // 月はじめ: by the 15th
+  let y = +t.slice(0, 4), mo = +t.slice(5, 7) - 1; if (!mo) { y--; mo = 12; }
+  const m = `${y}-${String(mo).padStart(2, '0')}`;
+  let seen = ''; try { seen = localStorage.getItem(MON) || ''; } catch (e) {}
+  if (seen >= m) return;
+  const s = monthSum(m); if (!s.days) return;
+  const b = document.body.classList;
+  if (b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || Rec.st || $('#modal').classList.contains('open') || !$('#keepPill').hidden || !$('#bkPill').hidden || !$('#okPill').hidden) {
+    if (++monTries < 15) setTimeout(() => monthPill(now), 20000);   // busy now: a little later
+    return;
+  }
+  try { localStorage.setItem(MON, m); } catch (e) {}   // once
+  const M = mo + '月', tx = $('#monTxt'); tx.textContent = '';
+  tx.appendChild(el2('b', '', `${M}は、${s.days}日 歩きました`)); tx.appendChild(document.createElement('br'));
+  tx.appendChild(el2('span', 'nums', [s.towns ? `新しい町 ${s.towns}` : '', s.memos ? `メモ ${s.memos}` : '', s.km ? fmtKm(s.km) : ''].filter(Boolean).join(' · ')));
+  const go = $('#monGo'); go.textContent = `${M}の町を見る`;
+  go.onclick = () => { p.hidden = true; const keys = s.keys.filter(k => okKey(k)); if (!keys.length) return; setHighlight({ kind: 'month', label: `${M}の散歩`, keys }); focusKeys(keys, false); fitTowns(keys); };
+  p.hidden = false;
+}
+function fitTowns(keys, n = 0) {   // all in one city: once it is open, come close to those towns (not past street level)
+  const ts = keys.filter(k => k[0] === 't'), mc = ts.length === keys.length && uniq(ts.map(k => k.slice(1, 6)));
+  if (!mc || mc.length !== 1) return;
+  if (S.level !== 'muni' || S.mc !== mc[0] || !townData || anim) { if (n < 12) setTimeout(() => fitTowns(keys, n + 1), 400); return; }
+  const b = [Infinity, Infinity, -Infinity, -Infinity], M = D.muni[mc[0]].bb;
+  townData.towns.forEach(t => { if (!ts.includes(t.k) || !t.bb) return; b[0] = Math.min(b[0], Math.max(t.bb[0], M[0])); b[1] = Math.min(b[1], Math.max(t.bb[1], M[1])); b[2] = Math.max(b[2], Math.min(t.bb[2], M[2])); b[3] = Math.max(b[3], Math.min(t.bb[3], M[3])); });
+  if (!isFinite(b[0])) return;
+  const m = Math.max(b[2] - b[0], b[3] - b[1], 1.2) * .3;
+  const T = fitView([b[0] - m, b[1] - m, b[2] + m, b[3] + m]);
+  if (T.s < V.s) flyTo(T, 800);   // only closer
+}
+$('#monLater').onclick = () => { $('#monPill').hidden = true; Next.soon(300); };
 keepAsk().then(() => { keepFirst(); setTimeout(keepPill, 2500); });   // v2.25.0: before the backup card (losing everything first)
+setTimeout(monthPill, 3500);
 setTimeout(backupPill, 4000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(keepPill, 1200); setTimeout(backupPill, 1500); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { setTimeout(keepPill, 1200); setTimeout(monthPill, 1400); setTimeout(backupPill, 1500); } });
 async function photoInfo() {
   const es = (await Thumbs.entries()).filter(([, v]) => v.d);
   exportThumbs = {}; exportSmall = {}; let big = 0, small = 0;
@@ -1039,6 +1088,15 @@ $('#fbIn').onclick = () => {
   FB.signIn().catch(e => { FB.msg = e && e.code === 'auth/popup-closed-by-user' ? '' : 'ログインできませんでした（' + (e && e.code || 'error') + '）'; Sync.paint(); });
 };
 $('#fbOut').onclick = () => { FB.signOut(); toast('ログアウトしました（記録はこの端末に残っています）'); };
+$('#grHomeAdd').onclick = async () => {   // 家の町 (v2.28.0): where you are now
+  const b = $('#grHomeAdd'); if (b.disabled) return; b.disabled = true;
+  try {
+    const r = await locate();
+    if (r.key[0] !== 't') { toast('町まで分かりませんでした。電波のいい所で、もう一度'); return; }
+    Store.setHome(r.key, true); homePaint(true); toast(`${r.name} を、家の町にしました`, 3200);
+  } catch (e) { geoErr(e, () => $('#grHomeAdd').click()); }
+  finally { b.disabled = false; }
+};
 $('#grMake').onclick = async () => {
   const name = $('#grName').value.trim();
   if (!name) { $('#grName').focus(); toast('グループ名を入れてください'); return; }
