@@ -47,7 +47,7 @@ final class IPhoneCheck: XCTestCase {
     @MainActor @discardableResult func answer(_ apps: [XCUIApplication], for seconds: Double = 3) -> Bool {
         let end = Date().addingTimeInterval(seconds); var did = false
         while Date() < end {
-            for app in apps {
+            for app in apps where app.state == .runningForeground || app.state == .runningBackground {
                 let al = app.alerts.firstMatch
                 if al.exists {
                     let yes = al.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow' OR label == 'OK' OR label == 'Continue'")).firstMatch
@@ -63,6 +63,14 @@ final class IPhoneCheck: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
         }
         return did
+    }
+    /// Safari's own tip balloons ("View Bookmarks, Share Menu, and Open Tabs") sit over the page's buttons: close them.
+    @MainActor func closeTips() {
+        for _ in 0..<3 {
+            let x = safari.popovers.buttons["Close"], y = safari.buttons["xmark.circle.fill"]
+            if x.exists && x.isHittable { x.tap() } else if y.exists && y.isHittable { y.tap() } else { return }
+            note("closed a Safari tip"); Thread.sleep(forTimeInterval: 0.8)
+        }
     }
     @MainActor func label(_ web: XCUIElement, _ pred: String) -> XCUIElement {
         web.descendants(matching: .any).matching(NSPredicate(format: pred)).firstMatch
@@ -86,22 +94,23 @@ final class IPhoneCheck: XCTestCase {
         let go = web.buttons["いまいる町を、ぬる"]
         if !go.waitForExistence(timeout: 40) { answer([safari, springboard], for: 3) }
         guard go.waitForExistence(timeout: 20) else { shot("open_failed"); dump(safari, "safari_open"); XCTFail("the first screen did not come"); return }
-        Thread.sleep(forTimeInterval: 1.5); shot("safari_first")
+        Thread.sleep(forTimeInterval: 2); shot("safari_first")
+        closeTips()
         note("Safari: the first screen (いまいる町を、ぬる)")
 
         // 2. いまいる町を、ぬる → location → the town's city opens, いま ここ
         go.tap()
         answer([safari, springboard], for: 6)
-        Thread.sleep(forTimeInterval: 6)
-        let setting = label(web, "label BEGINSWITH '設定'")
-        XCTAssertTrue(setting.waitForExistence(timeout: 20), "the city map with 設定 did not come")
+        let setting = label(web, "label BEGINSWITH '設定'"), rec = label(web, "label == 'さんぽの道のりを記録する'")
+        if !rec.waitForExistence(timeout: 25) { shot("city_not_open"); dump(safari, "safari_city") }
+        XCTAssertTrue(rec.exists, "the city map did not open (no さんぽ button)")
+        Thread.sleep(forTimeInterval: 3); closeTips()
         shot("safari_here")
         let card = web.buttons["あとで"]
         note("Safari: city map; ホーム画面に、置きましょう card: \(card.exists)")
         if card.exists && card.isHittable { card.tap(); Thread.sleep(forTimeInterval: 1) }
 
         // 3. さんぽ: a walk of about 600 m — いま ここ and the line follow
-        let rec = label(web, "label == 'さんぽの道のりを記録する'")
         if rec.exists && rec.isHittable {
             rec.tap(); answer([safari, springboard], for: 3)
             for (i, p) in route.enumerated() {
@@ -131,15 +140,16 @@ final class IPhoneCheck: XCTestCase {
         guard icon.waitForExistence(timeout: 10) else { shot("no_icon"); dump(springboard, "springboard"); XCTFail("no SANPO LOG icon"); return }
         for _ in 0..<4 where !icon.isHittable { springboard.swipeLeft(); Thread.sleep(forTimeInterval: 1) }
         shot("home_screen")
-        icon.tap(); Thread.sleep(forTimeInterval: 4)
-        shot("app_first")
-        let app = webApp()
-        note("home-screen app runs as: \(app?.identifier ?? "?")")
-        guard let wa = app else { dump(springboard, "springboard_app"); return }
+        icon.tap(); Thread.sleep(forTimeInterval: 3)
+        guard let found = webApp() else { shot("app_not_found"); dump(springboard, "springboard_app"); XCTFail("the home-screen app was not found"); return }
+        let (wa, wid) = found
+        note("home-screen app runs as: \(wid)")
         let wweb = wa.webViews.firstMatch, wgo = wweb.buttons["いまいる町を、ぬる"]
-        if wgo.waitForExistence(timeout: 20) {
-            wgo.tap(); answer([wa, springboard, safari], for: 6); Thread.sleep(forTimeInterval: 6)
-        }
+        if wgo.waitForExistence(timeout: 30) {
+            Thread.sleep(forTimeInterval: 1.5); shot("app_first")
+            wgo.tap(); answer([wa, springboard], for: 6)
+            _ = label(wweb, "label == 'さんぽの道のりを記録する'").waitForExistence(timeout: 25); Thread.sleep(forTimeInterval: 3)
+        } else { note("app: its first screen did not come"); dump(wa, "webapp_first") }
         shot("app_here")
         let ws = label(wweb, "label BEGINSWITH '設定'"), walk = label(wweb, "label == 'さんぽの道のりを記録する'")
         let notch = screen.height >= 812, top: CGFloat = notch ? 44 : 20, bottom: CGFloat = notch ? 21 : 0
@@ -150,11 +160,11 @@ final class IPhoneCheck: XCTestCase {
         } else { note("app: 設定 / さんぽ not found"); dump(wa, "webapp") }
     }
 
-    @MainActor func webApp() -> XCUIApplication? {
-        for _ in 0..<10 {
+    @MainActor func webApp() -> (XCUIApplication, String)? {
+        for _ in 0..<20 {
             for id in ["com.apple.webapp", "com.apple.WebSheet", "com.apple.mobilesafari.webapp", "com.apple.mobilesafari"] {
                 let a = XCUIApplication(bundleIdentifier: id)
-                if a.state == .runningForeground && a.webViews.count > 0 { return a }
+                if a.state == .runningForeground && a.webViews.count > 0 { return (a, id) }
             }
             Thread.sleep(forTimeInterval: 1)
         }
@@ -181,9 +191,12 @@ final class IPhoneCheck: XCTestCase {
             }
         }
         guard got != nil else { note("no Share button"); dump(safari, "safari_share"); return false }
-        Thread.sleep(forTimeInterval: 2)
         let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch
-        for _ in 0..<5 where !(add.exists && add.isHittable) { safari.swipeUp(); Thread.sleep(forTimeInterval: 1) }
+        _ = add.waitForExistence(timeout: 10); Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<4 where !(add.exists && add.isHittable) {
+            let sheet = safari.otherElements["ShareSheet.RemoteContainerView"]
+            (sheet.exists ? sheet : safari).swipeUp(); Thread.sleep(forTimeInterval: 1.5)
+        }
         guard add.exists && add.isHittable else { note("no Add to Home Screen"); dump(safari, "safari_sharesheet"); return false }
         add.tap(); Thread.sleep(forTimeInterval: 2)
         shot("add_sheet")
