@@ -276,6 +276,7 @@ function closePanel(id, quiet) {
   if (id === 'drawer') syncTools();
   if (id === 'ig') IG.clear();
   if (['sheet', 'wsheet', 'drawer', 'modal'].includes(id) && typeof keepPill === 'function') setTimeout(keepPill, 900);   // v2.25.0
+  if (['sheet', 'wsheet', 'drawer'].includes(id) && typeof Next !== 'undefined') Next.soon(500);   // v2.27.0: 次は、となりの町 comes back into view
   if (['sheet', 'wsheet', 'drawer'].includes(id) && SHEET.small[id]) {   // next time it opens at 80% again (after it has slid away)
     SHEET.small[id] = false; sheetBody();
     setTimeout(() => { if (!p.classList.contains('open')) p.classList.remove('small'); }, 320);
