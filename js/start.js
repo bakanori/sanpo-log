@@ -15,6 +15,9 @@ const setSP = () => document.body.classList.toggle('sp', W < 720 || H < 520);
 addEventListener('resize', () => { W = innerWidth; H = innerHeight; setSP(); if (D.japanFeats) counters(); else logBadge(); applyView(); settle(); });
 // iPhone: after the keyboard closes the page can stay shifted; put it back
 addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) window.scrollTo(0, 0); }, 80));
+// iPhone (v2.31.2): two fingers on a page, a card or a question zoomed the whole screen, and it stayed so. Only the map zooms
+// (its own pinch, pointer events); Safari's page zoom is stopped here and by touch-action in the CSS
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 setSP();
 addEventListener('hashchange', route);
 
