@@ -418,7 +418,8 @@ function drawLabels() {
   else if (townData) items = townData.towns.map(t => ({ n: t.n, lp: t.pts[0], bb: t.bb, v: visK(t.k), c: GR.showing() && GX.own.has(t.k) ? GR.color(GX.own.get(t.k)) : null, dy: -1 }));
   const placed = [];
   const x0 = -40, y0 = -20, x1 = W + 40, y1 = H + 20;
-  if (typeof me !== 'undefined' && me) { const [hx, hy] = toScreen(me.x, me.y); placed.push([hx - 52, hy - 46, hx + 52, hy + 9]); }   // いま ここ and its dot: names keep clear
+  if (typeof me !== 'undefined' && me && !$('#here').hidden) { const r = $('#here span').getBoundingClientRect(), [hx, hy] = toScreen(me.x, me.y); placed.push([r.left - 4, r.top - 4, r.right + 4, hy + 9]); }   // いま ここ and its dot: names keep clear
+  $('#gTown').classList.toggle('stq', S.level === 'muni' && Rail.sts.length > 20 && !Rail.near());   // v2.31.0: many stations: their dots wait until you come close
   if (S.level === 'muni' && townData && Rail.mc === townData.mc && Rail.sts.length && Rail.near()) {   // 駅 first: few, and they tell where you are
     const fz = 12, seen = [];
     for (const s of Rail.sts) {
