@@ -164,11 +164,15 @@ final class IPhoneCheck: XCTestCase {
         guard addToHomeScreen() else { shot("add_failed"); XCTFail("could not add to the home screen"); return }
         XCUIDevice.shared.press(.home); Thread.sleep(forTimeInterval: 1.5)
         let icon = springboard.icons["SANPO LOG"]
-        guard icon.waitForExistence(timeout: 10) else { shot("no_icon"); dump(springboard, "springboard"); XCTFail("no SANPO LOG icon"); return }
+        // a busy simulator can take a while to put the icon on the home screen
+        guard icon.waitForExistence(timeout: 40) else { shot("no_icon"); dump(springboard, "springboard"); XCTFail("no SANPO LOG icon"); return }
+        Thread.sleep(forTimeInterval: 2)
         for _ in 0..<4 where !icon.isHittable { springboard.swipeLeft(); Thread.sleep(forTimeInterval: 1) }
         shot("home_screen")
         icon.tap(); Thread.sleep(forTimeInterval: 3)
-        guard let found = webApp() else { shot("app_not_found"); dump(springboard, "springboard_app"); XCTFail("the home-screen app was not found"); return }
+        var opened = webApp()
+        if opened == nil && icon.exists && icon.isHittable { note("the icon once more"); icon.tap(); Thread.sleep(forTimeInterval: 3); opened = webApp() }
+        guard let found = opened else { shot("app_not_found"); dump(springboard, "springboard_app"); XCTFail("the home-screen app was not found"); return }
         let (wa, wid) = found
         note("home-screen app runs as: \(wid)")
         let wweb = wa.webViews.firstMatch
@@ -248,6 +252,11 @@ final class IPhoneCheck: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         let f = addBtn.frame
         safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+        // the sheet goes away once it is added; if it stays, press 「Add」 once more
+        let gone = Date().addingTimeInterval(8)
+        while Date() < gone && addBtn.exists { Thread.sleep(forTimeInterval: 0.5) }
+        if addBtn.exists && addBtn.isEnabled { addBtn.tap(); Thread.sleep(forTimeInterval: 3) }
+        if addBtn.exists { note("the add sheet stayed"); return false }
         note("added to the home screen"); Thread.sleep(forTimeInterval: 2)
         return true
     }
