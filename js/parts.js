@@ -91,6 +91,8 @@ const notePics = n => n.by && n.by !== GR.me() ? (Array.isArray(n.pi) ? n.pi.map
 const noteItems = n => notePics(n).map(img => ({ img, cap: capOf(n), nid: n.id, by: n.by, k: n.k }))
   .concat(noteLinks(n).filter(photoPost).map(u => ({ u, cap: capOf(n), nid: n.id, by: n.by, k: n.k })));
 // a memo of mine (not someone else's in the group) that still has room for photos
+// a memo of mine: only on those can a photo be taken off (この写真だけ けす, v2.29.0)
+const mineNote = it => { const n = it && it.nid && Store.notes.get(it.nid); return n && (!it.by || it.by === GR.me()) ? n : null; };
 const keepNote = it => { const n = it && it.nid && Store.notes.get(it.nid); return n && (!it.by || it.by === GR.me()) && (n.im || []).length < 8 ? n : null; };
 const igItems = ns => ns.flatMap(noteItems);
 const IG = {
@@ -108,6 +110,7 @@ const IG = {
     $('#igPrev').hidden = $('#igNext').hidden = !many;
     $('#igCap').textContent = it.cap || '';
     $('#igMemo').hidden = !(this.go && it.k);
+    $('#igDel').hidden = !mineNote(it); $('#igDel').textContent = it.img ? 'この写真だけ けす' : 'この写真をはずす';
     this.clear();
     $('#igActs').hidden = !!it.img; $('#igKeep').hidden = !!it.img || !keepNote(it);
     if (it.img) {   // a photo kept in the app
@@ -133,6 +136,27 @@ const IG = {
     f.src = p.svc === 'ig' ? p.embed + '&wp=' + w : p.embed;   // with these, the embed reports its real height
     box.appendChild(f); box.scrollTop = 0; this.f = f;
     this.t = setTimeout(() => { if (this.f === f && !f.classList.contains('on')) L.textContent = `読み込めませんでした\n「${svc} で見る」から開いてください`; }, 15000);
+  },
+  /* この写真だけ けす (v2.29.0): one photo off its memo, right where you look at it — the memo and its other photos stay.
+     The next one comes (the last one: the viewer closes). もどす for 5 seconds, like けす. A post (Instagram・X) is only
+     taken off (the post itself stays). The phone's own photo is not touched: only the app's copy goes. */
+  async del() {
+    const it = this.list[this.i], n = mineNote(it); if (!n) return;
+    const at = this.i, keep = { im: (n.im || []).slice(), p: (n.p || []).slice() }, to = GR.sharedTo(n).map(G => G.g.name);
+    let pic = null;
+    if (it.img) { try { const d = await Thumbs.src(it.img); if (d) pic = [d, await Thumbs.small(it.img)]; } catch (e) {} }
+    const cur = Store.notes.get(n.id); if (!cur) return;
+    if (it.img) { Store.putNote({ ...cur, im: (cur.im || []).filter(x => x !== it.img) }); Thumbs.del([it.img]); }
+    else Store.putNote({ ...cur, p: (cur.p || []).filter(x => x !== it.u) });
+    this.list.splice(at, 1);
+    if (!this.list.length) closePanel('ig'); else { this.i = Math.min(at, this.list.length - 1); this.show(); }
+    toast((it.img ? '写真を1枚けしました' : '写真をはずしました') + (to.length ? `（${to.join('・')}からも）` : ''), 5200, ['もどす', () => {
+      const now = Store.notes.get(n.id); if (!now) return;
+      if (it.img) { if (pic) Thumbs.put(it.img, pic[0], false, pic[1] || undefined); Store.putNote({ ...now, im: keep.im.filter(x => x === it.img || (now.im || []).includes(x)) }); }
+      else Store.putNote({ ...now, p: keep.p.filter(x => x === it.u || (now.p || []).includes(x)) });
+      if (this.on()) { this.list.splice(Math.min(at, this.list.length), 0, it); this.i = Math.min(at, this.list.length - 1); this.show(); }
+      toast('もどしました');
+    }]);
   },
   step(d) { if (this.list.length < 2) return; this.i = (this.i + d + this.list.length) % this.list.length; this.show(); },
   keep() {   // pick the same photo from the phone: it goes onto the memo, and shows here right away
@@ -160,6 +184,7 @@ addEventListener('message', e => {
 });
 $('#igPrev').onclick = () => IG.step(-1);
 $('#igKeep').onclick = () => IG.keep();
+$('#igDel').onclick = () => IG.del();
 $('#igMemo').onclick = () => {   // from the album to the memo: its place opens and the memo is lit; ‹ comes back to the album
   const it = IG.list[IG.i]; if (!it || !it.k) return;
   closePanel('ig'); Pane.leave(); jumpTo(it.k, it.nid, it.by && it.by !== GR.me() ? it.by : null);
