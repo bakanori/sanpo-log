@@ -108,10 +108,16 @@ final class IPhoneCheck: XCTestCase {
         note("Safari: the first screen (いまいる町を、ぬる)")
 
         // 2. いまいる町を、ぬる → location → the town's city opens, いま ここ
+        Thread.sleep(forTimeInterval: 2); closeTips()   // Safari's tip balloon can come a moment late (a large iPhone)
         go.tap()
         answer([safari, springboard], for: 6)
         // the town's own page opens (its name, 行った): a photo, then × — the map with いま ここ
-        if let x = ready(web, "label == '閉じる'", timeout: 25) {
+        var town = ready(web, "label == '閉じる'", timeout: 15)
+        if town == nil {   // the press went to a late tip: close it, press once more
+            closeTips()
+            if go.exists && go.isHittable { note("いまいる町を、ぬる: once more"); go.tap(); answer([safari, springboard], for: 6); town = ready(web, "label == '閉じる'", timeout: 20) }
+        }
+        if let x = town {
             Thread.sleep(forTimeInterval: 2); shot("safari_town"); note("Safari: the town's page opened")
             // two fingers on the town's page: the whole screen must not zoom (v2.31.2 — only the map zooms)
             let st = label(web, "label BEGINSWITH '設定'"), g0 = frame(st)
