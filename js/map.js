@@ -165,6 +165,7 @@ function renderMunis(pc) {
 function clearTowns() {
   $('#gCells').textContent = ''; $('#tBorder').removeAttribute('d'); $('#tDots').removeAttribute('d');
   $('#muniEdge').removeAttribute('d'); $('#clipPath').removeAttribute('d');
+  $('#nextFill').removeAttribute('d'); $('#nextEdge').removeAttribute('d');
   townNodes = []; townData = null;
 }
 function renderTowns(mc) {
@@ -192,16 +193,18 @@ function renderTowns(mc) {
   const { halfedges: he, triangles: tr, points: pt } = del, cc = vor.circumcenters;
   const far = (box[2] - box[0] + box[3] - box[1]) * 2;
   let bd = '';
+  const edges = [], adj = towns.map(() => new Set());   // which towns touch (for 次は、となりの町)
   for (let e = 0; e < he.length; e++) {
     const o = he[e];
     const i = tr[e], j = tr[e % 3 === 2 ? e - 2 : e + 1];
     if (own[i] === own[j]) continue;
     const t1 = (e / 3) | 0;
     const ax = cc[2 * t1], ay = cc[2 * t1 + 1];
+    let seg;
     if (o >= 0) {
       if (o < e) continue;
       const t2 = (o / 3) | 0;
-      bd += `M${f3(ax)} ${f3(ay)}L${f3(cc[2 * t2])} ${f3(cc[2 * t2 + 1])}`;
+      seg = `M${f3(ax)} ${f3(ay)}L${f3(cc[2 * t2])} ${f3(cc[2 * t2 + 1])}`;
     } else {
       // hull edge: ray outward, perpendicular to the edge
       const dx = pt[2 * j] - pt[2 * i], dy = pt[2 * j + 1] - pt[2 * i + 1];
@@ -209,9 +212,11 @@ function renderTowns(mc) {
       let nx = dy, ny = -dx;
       if (nx * (pt[2 * k] - pt[2 * i]) + ny * (pt[2 * k + 1] - pt[2 * i + 1]) > 0) { nx = -nx; ny = -ny; }
       const L = Math.hypot(nx, ny) || 1;
-      bd += `M${f3(ax)} ${f3(ay)}L${f3(ax + nx / L * far)} ${f3(ay + ny / L * far)}`;
+      seg = `M${f3(ax)} ${f3(ay)}L${f3(ax + nx / L * far)} ${f3(ay + ny / L * far)}`;
     }
+    bd += seg; edges.push([own[i], own[j], seg]); adj[own[i]].add(own[j]); adj[own[j]].add(own[i]);
   }
+  townData.edges = edges; townData.adj = adj; townData.ds = ds;
   if (!he.length && towns.length > 1) { // collinear / tiny case: outline every cell
     bd = ds.join('');
   }
@@ -273,7 +278,85 @@ function paint() {
   $('#tDots').classList.toggle('hidden', lv !== 'muni');
   $('#inset').classList.toggle('hidden', lv !== 'japan');
   counters();
+  Next.soon();
 }
+
+/* ---------- 次は、となりの町 (v2.27.0) ----------
+   In a city where you walked a town: the not-yet towns that touch one, the 3 nearest — dotted on the map,
+   and a small card at the bottom (press one: the map goes there and its page opens). The nearest from where
+   you are (◎) when that is in or near the city, otherwise from the towns you walked. Not on a walk, not on
+   the group's map, not with a walk or a tag lit, not over another card (those come first, see app.css).
+   × puts it away for this city until one more of its towns is walked. */
+const Next = {
+  t: 0, sig: '',
+  offs() { try { return JSON.parse(localStorage.getItem('sanpo-next-off') || '{}') || {}; } catch (e) { return {}; } },
+  soon(ms = 450) { clearTimeout(this.t); this.t = setTimeout(() => this.update(), ms); },
+  pick() {
+    if (S.level !== 'muni' || !townData || !townData.adj || GR.showing() || HL || Replay.on || (typeof Rec !== 'undefined' && Rec.st)) return [];
+    const { towns, adj } = townData, seen = towns.map(t => isV(t.k)), walked = [];
+    seen.forEach((v, i) => { if (v) walked.push(i); });
+    if (!walked.length) return [];
+    const off = this.offs()[townData.mc];
+    if (off != null && walked.length <= off) return [];
+    const cand = new Set();
+    walked.forEach(i => adj[i].forEach(j => { if (!seen[j]) cand.add(j); }));
+    if (!cand.size) return [];
+    const lat = towns[walked[0]].ll[1], mPer = 1113.2 * Math.cos(lat * Math.PI / 180);   // map units → meters here
+    const near = (t, x, y) => Math.min(...t.pts.map(p => Math.hypot(p[0] - x, p[1] - y)));
+    const here = typeof me !== 'undefined' && me && [...walked, ...cand].some(i => near(towns[i], me.x, me.y) * mPer < 1500) ? me : null;
+    return [...cand].map(i => {
+      const t = towns[i];
+      const d = here ? near(t, here.x, here.y) : Math.min(...walked.map(w => Math.min(...towns[w].pts.map(p => near(t, p[0], p[1])))));
+      return { i, n: t.n, k: t.k, m: here ? d * mPer : null, d };
+    }).sort((a, b) => a.d - b.d).slice(0, 3);
+  },
+  update() {
+    if (anim) return this.soon(300);   // after the camera stops
+    const list = this.pick(), card = $('#nextCard');
+    const sig = list.map(x => x.k + ':' + (x.m == null ? '' : Math.round(x.m / 10))).join();
+    if (sig !== this.sig) { this.sig = sig; this.draw(list, card); }
+    if (list.length && this.moved !== townData.mc) this.reveal(list, card);
+  },
+  draw(list, card) {
+    const ids = new Set(list.map(x => x.i));
+    let fill = '', edge = '';
+    if (list.length) {
+      list.forEach(x => { fill += townData.ds[x.i] || ''; });
+      for (const [a, b, seg] of townData.edges) if (ids.has(a) || ids.has(b)) edge += seg;
+    }
+    for (const [id, d] of [['#nextFill', fill], ['#nextEdge', edge]]) d ? $(id).setAttribute('d', d) : $(id).removeAttribute('d');
+    const box = $('#nextList'); box.textContent = '';
+    list.forEach(x => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'nx';
+      const n = document.createElement('b'); n.textContent = x.n;
+      const m = document.createElement('span'); m.textContent = (x.m == null ? '' : (x.m < 1000 ? Math.max(10, Math.round(x.m / 10) * 10) + 'm' : (x.m / 1000).toFixed(1) + 'km') + ' ') + '›';
+      b.append(n, m);
+      b.onclick = () => { if (!townData) return; const i = townData.towns.findIndex(t => t.k === x.k); if (i >= 0) selectTown(i, true); };
+      box.appendChild(b);
+    });
+    card.hidden = !list.length;
+  },
+  // once per city: when the towns would be under the card, the map slides up a little (no zoom)
+  reveal(list, card) {
+    const r = card.getBoundingClientRect(); if (!r.height) return;   // not out yet (a page is open)
+    this.moved = townData.mc;
+    const M = D.muni[townData.mc].bb, b = [Infinity, Infinity, -Infinity, -Infinity];
+    list.forEach(x => { const t = townData.towns[x.i].bb; b[0] = Math.min(b[0], Math.max(t[0], M[0])); b[1] = Math.min(b[1], Math.max(t[1], M[1])); b[2] = Math.max(b[2], Math.min(t[2], M[2])); b[3] = Math.max(b[3], Math.min(t[3], M[3])); });
+    const [x0, y0] = toScreen(b[0], b[1]), [x1, y1] = toScreen(b[2], b[3]);
+    if (y1 <= r.top - 8 || x1 < r.left || x0 > r.right || y0 > H) return;   // already in sight
+    const top = pads().t, bottom = r.top - 16;
+    let dy = y1 - bottom;
+    if (y0 - dy < top) dy = (y0 + y1) / 2 - (top + bottom) / 2;   // taller than the room: its middle in the middle
+    if (dy > 4) flyTo({ cx: V.cx, cy: V.cy + dy * V.s, s: V.s }, 700);
+  },
+  close() {
+    if (!townData) return;
+    const o = this.offs(); o[townData.mc] = townData.towns.filter(t => isV(t.k)).length;
+    try { localStorage.setItem('sanpo-next-off', JSON.stringify(o)); } catch (e) {}
+    this.update(); toast('町がふえたら、また出します', 2600);
+  }
+};
+$('#nextX').onclick = () => Next.close();
 
 /* ---------- labels (placed when the view settles) ---------- */
 function drawLabels() {
