@@ -173,6 +173,36 @@ async def app(b, phone, base):
       kept = kept0; keepTries = 0; return a; }""")
     ok = r[0] == [True, True, True] and r[1:4] == [True, True, True] and r[4] == [True, True, True, 3, True] and r[5] is True and r[6] is True
     check(f'{tag}: 記録を守る — the home-screen card comes twice at most; 設定 says whether the records are kept', ok, r)
+    # v2.26.0 読める・押せる: on every main screen, no words under 12px, words at 4.5:1 or more (3:1 when large), and on a phone every place to press is 44px or more
+    r = await m.evaluate("""async (phone) => {
+      const lum = c => { const m = c.match(/[\\d.]+/g); if (!m) return null; const [r, g, b, a] = m.map(Number); const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return { L: .2126 * f(r) + .7152 * f(g) + .0722 * f(b), a: a === undefined ? 1 : a }; };
+      const bgOf = e => { for (let x = e; x; x = x.parentElement) { const l = lum(getComputedStyle(x).backgroundColor); if (l && l.a > .5) return l; } return lum('rgb(255,255,255)'); };
+      const vis = e => { const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > .3; };
+      const bad = { small: [], low: [], taps: [] }; let texts = 0, taps = 0;
+      const look = where => {
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), seen = new Set();
+        while (w.nextNode()) { const t = w.currentNode, s = t.textContent.trim(), e = t.parentElement; if (!s || !e || seen.has(e) || !vis(e) || e.closest('svg')) continue; seen.add(e); texts++;
+          const cs = getComputedStyle(e), fs = parseFloat(cs.fontSize), fg = lum(cs.color), bg = bgOf(e), cr = (Math.max(fg.L, bg.L) + .05) / (Math.min(fg.L, bg.L) + .05);
+          if (fs < 12) bad.small.push(where + ':' + s.slice(0, 10) + ' ' + fs);
+          if (cr < (fs >= 24 || (fs >= 18.66 && +cs.fontWeight >= 700) ? 3 : 4.5)) bad.low.push(where + ':' + s.slice(0, 10) + ' ' + cr.toFixed(2)); }
+        if (!phone) return;
+        document.querySelectorAll('button, a[href], input, select, textarea, summary').forEach(e => { if (!vis(e)) return; taps++; const r = e.getBoundingClientRect(); let wd = r.width, ht = r.height;
+          for (const ps of ['::before', '::after']) { const a = getComputedStyle(e, ps); if (a.content === 'none' || a.position !== 'absolute') continue; const tp = parseFloat(a.top), bt = parseFloat(a.bottom), l = parseFloat(a.left), rt = parseFloat(a.right);
+            if (!isNaN(tp) && !isNaN(bt)) ht = Math.max(ht, r.height - tp - bt); if (!isNaN(l) && !isNaN(rt)) wd = Math.max(wd, r.width - l - rt); }
+          if (wd < 43.5 || ht < 43.5) bad.taps.push(where + ':' + (e.getAttribute('aria-label') || e.textContent || e.placeholder || e.tagName).trim().slice(0, 10) + ' ' + Math.round(wd) + 'x' + Math.round(ht)); });
+      };
+      const wait = ms => new Promise(r => setTimeout(r, ms)), tidy = () => ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id));
+      tidy(); $('#keepPill').hidden = true; $('#bkPill').hidden = true; $('#okPill').hidden = true; await wait(500); look('map');
+      const n = [...Store.notes.values()].find(x => x.k && x.k[0] === 't' && x.t) || [...Store.notes.values()][0];
+      selectByKey(n.k); await wait(900); look('place');
+      tidy(); await wait(300);
+      for (const t of ['list', 'walks', 'tags', 'photo']) { openDrawer(t); await wait(700); look('note-' + t); }
+      tidy(); openWalk(n.d); await wait(900); look('day');
+      tidy(); $('#bData').click(); await wait(700); look('settings');
+      tidy(); if ($('#hlbar').classList.contains('on')) $('#hlbar button').click(); await wait(300);
+      return [texts, taps, bad.small.slice(0, 5), bad.low.slice(0, 5), bad.taps.slice(0, 5)]; }""", tag == 'phone')
+    ok = r[0] > 100 and not r[2] and not r[3] and not r[4]
+    check(f'{tag}: 読める・押せる — no words under 12px, none too faint' + (', every place to press 44px' if tag == 'phone' else ''), ok, r)
     await m.evaluate("""async () => { const px = 'data:image/jpeg;base64,/9j/4AAQ'; for (const id of ['ttesta1', 'ttestb2']) await Thumbs.put(id, px, false, px);
       Store.putNote({ id: 'old1', k: D.towns['14204'][3].k, d: '2025-01-01', t: '昔', im: ['ttesta1', 'ttestb2'] }); $('#bkPill').hidden = true; await backupPill(); }"""); await m.wait_for_timeout(400)
     check(f'{tag}: the backup card appears when photos wait', await m.evaluate("() => !$('#bkPill').hidden && $('#bkTxt').textContent.includes('2枚')"))
