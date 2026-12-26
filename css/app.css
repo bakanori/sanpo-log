@@ -1037,3 +1037,5 @@ body.ig-open #toast,body.ig-open.sheet-open #toast,body.ig-open.drawer-open #toa
 #here span em:empty{display:none}
 #here.old span em{opacity:1}
 #gTown.stq #railStR,#gTown.stq #railSt{display:none}
+/* v2.31.2 iPhone: two fingers on a page, a card or a question zoomed the whole screen (and it stayed). Only the map zooms (#map: touch-action none, its own pinch) */
+*{touch-action:pan-x pan-y}
