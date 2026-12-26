@@ -281,6 +281,10 @@ async def app(b, phone, base):
       } finally { [keepPill, backupPill, okaeriPill, monthPill] = real; ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true); Notice.done = true; }
       return a; }""")
     check(f'{tag}: お知らせは開くたびに1枚まで — 記録を守る → バックアップ → おかえり → 月はじめ, the first with something to say; the next opening again; waits while a page is open', r == ['keep,backup', 'keep,backup', 'keep,backup,keep,backup', 'waits', 'keep,backup'], r)
+    # v2.31.2 iPhone: two fingers zoom the map only — never the whole screen (pages, cards and questions keep their size)
+    r = await m.evaluate("""() => { const t = s => { const e = $(s); return e ? getComputedStyle(e).touchAction : null; };
+      return [t('#map'), t('body'), t('#sheet'), t('#sheet .pbody'), t('#modal'), t('#bkPill'), t('#fab')]; }""")
+    check(f'{tag}: 2本指 — the map zooms by itself; the whole screen never zooms (pages, cards, questions)', r == ['none'] + ['pan-x pan-y'] * 6, r)
     # v2.31.1 お知らせとカード: the notice comes just above a card (a phone) or at the top (a PC), never over its buttons; a card waits while もどす is up
     r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), real = [keepPill, backupPill, okaeriPill, monthPill], a = [];
       ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true)); await wait(400);
