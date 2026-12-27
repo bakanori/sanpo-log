@@ -866,9 +866,19 @@ const Rec = {
   add(p) {
     const c = p.coords; if (!this.st || !c || c.accuracy > 60) return;
     const g = this.st.segs[this.st.segs.length - 1], q = [+c.latitude.toFixed(6), +c.longitude.toFixed(6), Date.now()], last = g[g.length - 1];
-    const xy = projLL(q); me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, x: xy[0], y: xy[1], t: Date.now() }; drawMe();
+    const xy = projLL(q); me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, x: xy[0], y: xy[1], t: Date.now() }; drawMe(); this.follow();
     if (last && hav(last, q) < 10) return;
     g.push(q); this.save(); this.paint(); drawRec();
+  },
+  /* v2.32.0 さんぽ中、地図がついてくる: when いま ここ nears an edge, the map slides (same size, no swing) so you are back in the middle.
+     Not within 20 s of a hand moving the map (you are looking somewhere), nor with a page, a question or a photo open. */
+  follow() {
+    if (!this.st || !me || document.hidden || anim || Date.now() - mapMoved < 20000) return;
+    const b = document.body.classList;
+    if (['first', 'sheet-open', 'wsheet-open', 'drawer-open', 'ig-open'].some(c => b.contains(c)) || $('#modal').classList.contains('open') || $('#routeDlg').classList.contains('open')) return;
+    const [sx, sy] = toScreen(me.x, me.y), top = 130, bot = H - (W < 720 ? 190 : 120), mx = Math.min(80, W * .18);
+    if (sx > mx && sx < W - mx && sy > top && sy < bot) return;
+    flyTo({ cx: me.x, cy: me.y - ((top + bot) / 2 - H / 2) * V.s, s: V.s, flat: true }, 800);
   },
   paint() {
     const b = $('#recBtn'), on = !!this.st;
