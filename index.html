@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=427d1b51e8">
+<link rel="stylesheet" href="css/app.css?v=3d395732e8">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -76,6 +76,8 @@
 <div id="keepPill" role="status" hidden><p id="keepTxt"></p><div class="acts"><button type="button" class="btn" id="keepGo">やり方を見る</button><button type="button" class="btn ghost" id="keepLater">あとで</button></div></div>
 <div id="monPill" role="status" hidden><p id="monTxt"></p><div class="acts"><button type="button" class="btn" id="monGo">町を見る</button><button type="button" class="btn ghost" id="monLater">とじる</button></div></div>
 <div id="nextCard" hidden><div class="hd"><span>次は、となりの まだの町</span><button type="button" id="nextX" aria-label="閉じる">×</button></div><div id="nextList"></div></div>
+<div id="guidePill" role="status" hidden><p id="guideTxt"></p><div class="acts"><button type="button" class="btn" id="guideGo">見てみる</button><button type="button" class="btn ghost" id="guideLater">あとで</button></div></div>
+<div id="gRing" hidden></div><div id="gTip" role="status" hidden></div>
 <div id="bkPill" role="status" hidden><p id="bkTxt"></p><div class="acts"><button type="button" class="btn" id="bkGo">バックアップする</button><button type="button" class="btn ghost" id="bkLater">あとで</button></div></div>
 <div id="replay" aria-live="polite"><span class="clk">--:--</span><span class="txt"></span><button type="button" aria-label="たどるのをやめる">■</button></div>
 <div id="hlbar"><span></span><button aria-label="ハイライトを消す">×</button></div>
@@ -181,6 +183,7 @@
   <div class="card">
     <button class="x" data-close="modal" aria-label="閉じる" style="top:12px">×</button>
     <h3>設定</h3>
+    <section class="mbox" id="mGuide"><h4>使い方</h4><button type="button" class="gEntry" id="gOpen"><span class="t"><b>このアプリで、できること</b><span id="gEntrySub"></span><span class="gDots" id="gEntryDots"></span></span><span class="go" aria-hidden="true">›</span></button></section>
     <section class="mbox"><h4>記録のありか</h4>
     <p id="mSafe" hidden></p>
     <div id="a2hsBox" hidden><div class="rule">ホーム画面に置く（アプリのように使う）</div><p id="a2hs"></p><ol class="steps" id="a2hsSteps"></ol><p class="anote" id="a2hsNote"></p></div>
@@ -236,20 +239,36 @@
   </div>
 </div>
 
+<div id="guide" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="card">
+    <button class="x" data-close="guide" aria-label="閉じる" style="top:12px">×</button>
+    <h3 id="gTitle">使い方</h3>
+    <p class="lead" id="gLead"></p>
+    <div class="cnt"><span class="gDots" id="gDots"></span><span id="gCount"></span></div>
+    <div id="gList"></div>
+    <div class="gSec">こまったとき</div>
+    <details class="gQ"><summary>撮った写真が、スマホのアルバムにない</summary><p>アプリの中で撮った写真は、アプリの中だけに入ります（iPhone のきまり）。撮ったあとに出る「スマホのアルバムにも保存」を押すと、写真アプリにも入ります。</p></details>
+    <details class="gQ"><summary>Instagram の写真が出ない</summary><p>鍵をかけた投稿は、Instagram のきまりで、ここには出せません（自分のものでも）。写真を押して「Instagram で見る」から開いてください。</p></details>
+    <details class="gQ"><summary>町の形が、本当の境目とちがう</summary><p>町（〇丁目）の形は、町の代表の点から推しはかったものです。本当の境目とは、ずれることがあります。県と市の形は、国の地図のとおりです。</p></details>
+    <details class="gQ"><summary>記録が消えないか、心配</summary><p>記録は、この端末の中にあります。設定の「記録のありか」で、守られているか（✓）が分かります。iPhone は、ホーム画面から開けば消えません。写真ごと残しておくなら「バックアップする」を。</p></details>
+    <a class="gMore" href="https://github.com/bakanori/sanpo-log#使い方" target="_blank" rel="noopener">もっとくわしく（説明書）↗</a>
+  </div>
+</div>
+
 <script src="firebase-config.js" onerror="this.remove()"></script>
 <script>
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.32.0', VERSION_DATE = '2026.12.27';
+const VERSION = '2.33.0', VERSION_DATE = '2026.12.27';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
-<script src="js/parts.js?v=2f4e510982"></script>
+<script src="js/parts.js?v=8146b49c8f"></script>
 <script src="js/records.js?v=e82ebcb2d4"></script>
 <script src="js/sync.js?v=34546cbdf1"></script>
-<script src="js/map.js?v=6266305c23"></script>
+<script src="js/map.js?v=4d7fa3e079"></script>
 <script src="js/memo.js?v=e861ccf9c3"></script>
-<script src="js/screens.js?v=fd6c85826e"></script>
+<script src="js/screens.js?v=0a2baacfd5"></script>
 <script src="js/start.js?v=1ef48289d0"></script>
 </body>
 </html>
