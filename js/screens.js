@@ -1027,18 +1027,18 @@ $('#monLater').onclick = () => { $('#monPill').hidden = true; Next.soon(300); };
 /* ---------- お知らせは、開くたびに1枚まで (v2.31.0) ----------
    The cards at the bottom used to take turns, so one opening could bring two or three. Now an opening (starting
    the app, or coming back to it after 10 minutes away) brings at most one: the first, in this order, that has
-   something to say — 記録を守る → バックアップ → おかえり → 月はじめのまとめ. The others wait for the next opening.
+   something to say — 記録を守る → バックアップ → おかえり → 月はじめのまとめ → 使い方 (v2.33.0). The others wait for the next opening.
    次は、となりの町 is not one of them: it belongs to a city's map, and steps aside while a card is out. */
 const Notice = {
   done: false, away: 0, tries: 0,
-  busy() { const b = document.body.classList; return b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || !!Rec.st || $('#modal').classList.contains('open') || this.undo(); },
+  busy() { const b = document.body.classList; return b.contains('first') || b.contains('sheet-open') || b.contains('wsheet-open') || b.contains('drawer-open') || b.contains('rec') || !!Rec.st || $('#modal').classList.contains('open') || $('#guide').classList.contains('open') || this.undo(); },
   undo() { const t = $('#toast').classList; return t.contains('show') && t.contains('act'); },   // v2.31.1: a notice with もどす is up — a card would come under it
-  out() { return ['#keepPill', '#bkPill', '#okPill', '#monPill'].some(s => !$(s).hidden); },
+  out() { return ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill'].some(s => !$(s).hidden); },
   async run() {
     if (this.done) return;
     if (this.out()) { this.done = true; return; }
     if (this.busy()) { if (++this.tries < 15) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), this.undo() ? 6000 : 20000); } return; }   // writing, walking: later; もどす: once it is gone
-    for (const f of [keepPill, backupPill, okaeriPill, monthPill]) if (await f()) { this.done = true; if ($('#toast').classList.contains('show')) toastSpot(); return; }
+    for (const f of [keepPill, backupPill, okaeriPill, monthPill, guidePill]) if (await f()) { this.done = true; if ($('#toast').classList.contains('show')) toastSpot(); return; }
   },
   soon(ms) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), ms); }
 };
@@ -1048,6 +1048,135 @@ document.addEventListener('visibilitychange', () => {
   if (Notice.away && Date.now() - Notice.away > 10 * 6e4) { Notice.done = false; Notice.tries = 0; if (!okaeriOn()) $('#okPill').hidden = true; }   // back after a while: a new opening (yesterday's おかえり goes)
   Notice.soon(1200);
 });
+/* ---------- 使い方 (v2.33.0) ----------
+   Not a manual to read: the things to try, each coloured in once it is done — read from the records, nothing to tick.
+   ぜんぶ やらなくて大丈夫. One is 「つぎは、これ」; pressing a row closes this and points at the button to press
+   (an orange ring and a word, gone at the next touch or in 6 seconds). Below them, こまったとき, and the README.
+   Reached from the top of 設定, and once (from the second day) as the opening's card, after the others. */
+const GUIDE = 'sanpo-guide';   // { seen: ids coloured when last opened, card: 1 once its card came out, tadoru: 1 once ▶ たどる ran }
+const Guide = {
+  get() { let s = {}; try { s = JSON.parse(localStorage.getItem(GUIDE) || '{}') || {}; } catch (e) {} return s; },
+  put(o) { try { localStorage.setItem(GUIDE, JSON.stringify(Object.assign(this.get(), o))); } catch (e) {} },
+  mark(k) { if (!this.get()[k]) this.put({ [k]: 1 }); },
+  items() {
+    const sp = document.body.classList.contains('sp'), e = env(), ns = [...Store.notes.values()], ws = [...Store.walks.values()], g = this.get();
+    const pic = n => (n.im && n.im.length) || (n.p && n.p.length);
+    return [
+      { id: 'nuru', first: 1, t: '町を、ぬる', d: sp ? '地図で町を押して「行った」に。◎ で、いまいる町へ。' : '地図で町を押して「行った」に。',
+        ok: [...Store.places.values()].some(p => p.v) || ns.length > 0, go: () => sp ? this.point('#bLoc', 'ここで、いまいる町へ') : toast('地図で町を押して、「行った」に', 3200) },
+      { id: 'nokosu', first: 1, t: 'ひとこと、のこす', d: (sp ? '下の' : '右下の') + ' ＋ で書く。何も書かずに押せば、時刻と場所だけ のこります。',
+        ok: ns.length > 0, go: () => this.point('#fab', 'ここを押すと、書けます') },
+      { id: 'sanpo', first: 1, on: sp, t: 'さんぽを、記録する', d: '下の「さんぽ」を押して歩くと、通った道が線で のこります。',
+        ok: ws.some(w => w.trk) || !!Rec.st, go: () => this.point('#recBtn', 'ここを押すと、さんぽ がはじまります') },
+      { id: 'shashin', t: '写真を、付ける', d: (sp ? '＋ の「撮る」「写真を選ぶ」。' : '＋ の「写真を選ぶ」。') + 'Instagram・X は、リンクで。',
+        ok: ns.some(pic), go: () => this.writer(sp ? '#fCam' : '#fPick', sp ? 'ここで、すぐカメラ' : 'ここで、写真を選べます') },
+      { id: 'yotta', t: '寄ったところを、付ける', d: '＋ の「寄ったところ」で、近くのお店や駅を押すだけ。',
+        ok: ns.some(n => n.s), go: () => this.writer('#fShopT', 'ここで、近くのお店や駅が並びます') },
+      { id: 'furikaeru', t: '一日を、ふりかえる', d: 'ノート → 散歩 で、その日をたどったり、書いたり。',
+        ok: ws.some(w => w.title || w.sum) || !!g.tadoru, go: () => this.day() },
+      { id: 'home', on: e.phone, t: 'ホーム画面に、置く', d: e.ios ? 'アプリのように開けて、記録も消えなくなります（iPhone）。' : 'アプリのように開けて、記録も消えにくくなります。',
+        ok: e.standalone, go: () => this.setting(env().standalone || $('#a2hsBox').hidden ? '#mWhere' : '#a2hsBox') },
+      { id: 'backup', t: 'バックアップする', d: (sp ? 'スマホを' : '端末を') + '替えても、なくしても、写真ごと元どおりに。',
+        ok: lastOut > 0, go: () => this.setting('#mBackup') }
+    ].filter(x => x.on !== false);
+  },
+  dots(box, its) { box.innerHTML = ''; its.forEach(x => box.appendChild(el2('i', x.ok ? 'on' : ''))); },
+  entry() {   // the top of 設定
+    const its = this.items(), n = its.filter(x => x.ok).length;
+    this.dots($('#gEntryDots'), its);
+    $('#gEntrySub').textContent = n === its.length ? 'ぜんぶ、色がつきました' : `やってみたことに、色がつきます　${n} / ${its.length}`;
+  },
+  render() {
+    const its = this.items(), seen = this.get().seen || [], done = its.filter(x => x.ok), next = its.find(x => !x.ok);
+    const lead = $('#gLead'); lead.textContent = '';
+    lead.appendChild(document.createTextNode(next ? 'やってみたことに、色がつきます。' : 'ぜんぶ、色がつきました。'));
+    lead.appendChild(el2('small', '', next ? 'ぜんぶ やらなくて大丈夫です。' : 'あとは、歩くだけです。'));
+    this.dots($('#gDots'), its); $('#gCount').textContent = `${done.length} / ${its.length}`;
+    const list = $('#gList'); list.innerHTML = '';
+    [['まずは', its.filter(x => x.first)], ['なれてきたら', its.filter(x => !x.first)]].forEach(([h, xs]) => {
+      list.appendChild(el2('div', 'gSec', h));
+      xs.forEach(x => {
+        const b = el2('button', 'gIt' + (x.ok ? ' done' : '') + (x === next ? ' next' : '') + (x.ok && !seen.includes(x.id) ? ' new' : ''));
+        b.type = 'button'; b.dataset.id = x.id;
+        b.appendChild(el2('span', 'm', x.ok ? '✓' : ''));
+        const tx = el2('span', 'tx');
+        if (x === next) tx.appendChild(el2('span', 'nl', 'つぎは、これ'));
+        tx.appendChild(el2('b', '', x.t)); tx.appendChild(el2('span', 'dd', x.d)); b.appendChild(tx);
+        b.appendChild(x === next ? el2('span', 'try', 'やってみる') : el2('span', 'nx', '›'));
+        b.setAttribute('aria-label', x.t + (x.ok ? '（できました）' : '') + '。' + x.d);
+        b.onclick = () => { closePanel('guide'); setTimeout(x.go, 260); };
+        list.appendChild(b);
+      });
+    });
+    this.put({ seen: done.map(x => x.id) });   // coloured now: no pop next time
+  },
+  open() {
+    if ($('#modal').classList.contains('open')) closePanel('modal', true);
+    $('#guidePill').hidden = true; this.unpoint();
+    this.render(); $('#guide').classList.add('open'); document.body.classList.add('guide-open');
+    $('#guide .card').scrollTop = 0;
+  },
+  point(sel, text) {   // an orange ring round the button and a word over it; it never takes the touch
+    this.unpoint();
+    const el = typeof sel === 'string' ? $(sel) : sel;
+    if (!el || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') { toast(text, 3200); return; }   // not on the screen: say it instead
+    if (el.closest('.panel, .card')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const r = el.getBoundingClientRect(), pad = 6, ring = $('#gRing'), tip = $('#gTip');
+    Object.assign(ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px', borderRadius: Math.min(30, r.height / 2 + pad) + 'px' });
+    tip.textContent = text; ring.hidden = false; tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight, cx = Math.max(12 + w / 2, Math.min(W - 12 - w / 2, r.left + r.width / 2)), up = r.top - pad - h - 14 > 8;
+    tip.classList.toggle('below', !up);
+    Object.assign(tip.style, { left: cx + 'px', top: (up ? r.top - pad - h - 12 : r.bottom + pad + 12) + 'px' });
+    tip.style.setProperty('--tx', Math.round(r.left + r.width / 2 - (cx - w / 2)) + 'px');
+    const off = () => this.unpoint();
+    this.off = off; clearTimeout(this.t); this.t = setTimeout(off, 6000);
+    setTimeout(() => { if (this.off === off) { addEventListener('pointerdown', off, true); addEventListener('resize', off); } }, 0);
+    setTimeout(() => { if (this.off === off) addEventListener('scroll', off, true); }, 400);   // after its own scrollIntoView has settled
+  },
+  unpoint() {
+    clearTimeout(this.t); $('#gRing').hidden = true; $('#gTip').hidden = true;
+    if (this.off) { removeEventListener('pointerdown', this.off, true); removeEventListener('resize', this.off); removeEventListener('scroll', this.off, true); this.off = null; }
+  },
+  writer(sel, text) {   // ＋, then point inside the page that opens
+    plus(); let n = 0; clearInterval(this.w);
+    this.w = setInterval(() => {
+      if (document.body.classList.contains('composing') && $('#sheet').classList.contains('open')) { clearInterval(this.w); setTimeout(() => this.point(sel, text), 520); }
+      else if (++n > 48) clearInterval(this.w);   // no place yet (a question about the location is up): leave it
+    }, 250);
+  },
+  day() {   // the latest day's page, and its この日のことを書く
+    const d = walkDays()[0];
+    if (!d) { openDrawer('walks'); return; }
+    openWalk(d); setTimeout(() => this.point($('#wBody .wrow button'), 'ここで、この日のことを書けます'), 650);
+  },
+  setting(sel) {
+    $('#bData').onclick();
+    setTimeout(() => { const a = $(sel); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }, 300);
+  },
+  day0() {   // the first day there is anything
+    let d = '9999-99-99';
+    for (const n of Store.notes.values()) if (n.d && n.d < d) d = n.d;
+    for (const p of Store.places.values()) if (p.v && p.u) { const x = dayOf(p.u); if (x < d) d = x; }
+    return d;
+  }
+};
+function guidePill() {   // once, from the second day, after the other cards: what there is to try (true when it came out)
+  const p = $('#guidePill'); if (!p || !p.hidden) return false;
+  if (Guide.get().card) return false;
+  const its = Guide.items(), left = its.filter(x => !x.ok).length;
+  if (!left || left === its.length) return false;   // all done, or nothing yet
+  if (Guide.day0() >= today()) return false;   // the first day has its own cards
+  if (Notice.busy() || Notice.out()) return false;   // busy, or another card is out: Notice asks again
+  Guide.put({ card: 1 });
+  const t = $('#guideTxt'); t.textContent = '';
+  t.appendChild(el2('b', '', 'このアプリで、できること')); t.appendChild(document.createElement('br'));
+  t.appendChild(document.createTextNode(`あと ${left}つ あります。ぜんぶ でなくて大丈夫です。`));
+  p.hidden = false; return true;
+}
+$('#gOpen').onclick = () => Guide.open();
+$('#guideGo').onclick = () => Guide.open();
+$('#guideLater').onclick = () => { $('#guidePill').hidden = true; toast('設定のいちばん上の「使い方」から、いつでも見られます', 3200); Next.soon(300); };
+$('#guide').addEventListener('click', e => { if (e.target.id === 'guide') closePanel('guide'); });
 async function photoInfo() {
   const es = (await Thumbs.entries()).filter(([, v]) => v.d);
   exportThumbs = {}; exportSmall = {}; let big = 0, small = 0;
@@ -1069,7 +1198,7 @@ $('#bData').onclick = () => {
   photoInfo();
   if (FB.enabled() && !FB.sdk) FB.load().then(() => Sync.paint()).catch(() => {});
   Sync.paint();
-  whereText(); a2hsText();
+  whereText(); a2hsText(); Guide.entry();
   $('#mText').value = '';
   $('#modal').classList.add('open');
 };
