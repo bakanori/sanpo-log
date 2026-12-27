@@ -115,8 +115,10 @@ const IG = {
     $('#igActs').hidden = !!it.img; $('#igKeep').hidden = !!it.img || !keepNote(it);
     if (it.img) {   // a photo kept in the app
       box.classList.add('pic'); out.hidden = true; hint.hidden = true; if (it.img.startsWith('g_')) L.textContent = '読みこんでいます…';
-      const im = new Image(); im.className = 'igImg'; im.alt = it.cap || '写真';
-      box.appendChild(im); this.f = im;
+      const im = new Image(); im.className = 'igImg'; im.alt = it.cap || '写真'; im.draggable = false;
+      const z = document.createElement('button'); z.type = 'button'; z.className = 'igzoom'; z.textContent = 'もとの大きさに'; z.hidden = true;
+      z.onclick = e => { e.stopPropagation(); PZ.reset(); };
+      box.appendChild(im); box.appendChild(z); this.f = im; PZ.set(im, z);
       Thumbs.src(it.img).then(d => { if (this.f !== im) return; if (d) { im.src = d; L.textContent = ''; } else L.textContent = it.img.startsWith('g_') ? 'この写真は、いま読みこめませんでした' : 'この写真は、入れた端末の中にあります\n（写真は、端末どうしでコピーしません）'; });
       return;
     }
@@ -171,7 +173,7 @@ const IG = {
       toast('のこしました。次からは、この写真がすぐに出ます', 3200);
     });
   },
-  clear() { clearTimeout(this.t); if (this.f) { this.f.remove(); this.f = null; } $('#igL').textContent = ''; }
+  clear() { clearTimeout(this.t); if (this.f) { this.f.remove(); this.f = null; } PZ.off(); $('#igL').textContent = ''; }
 };
 // the embed pages tell their parent how tall they are
 addEventListener('message', e => {
@@ -182,6 +184,76 @@ addEventListener('message', e => {
   else if (/^https:\/\/platform\.(twitter|x)\.com$/.test(e.origin)) { const r = m && m['twttr.embed']; if (r && r.method === 'twttr.private.resize' && r.params && r.params[0]) h = +r.params[0].height; }
   if (h > 120 && h < 6000) IG.f.style.height = Math.ceil(h) + 'px';
 });
+/* v2.32.0 2本指で、写真だけ拡大: two fingers zoom the photo itself (the screen keeps its size, v2.31.2); while it is big one finger
+   moves it; a double tap goes in and back; 「もとの大きさに」 while it is big. A Mac trackpad's pinch (ctrl + wheel) does the same. */
+const PZ = {
+  el: null, btn: null, s: 1, x: 0, y: 0, pts: new Map(), g: null, tap: null,
+  set(el, btn) { this.el = el; this.btn = btn; this.pts.clear(); this.g = null; this.tap = null; this.reset(); },
+  off() { if (this.btn) this.btn.remove(); this.el = this.btn = null; this.pts.clear(); this.g = null; this.s = 1; this.x = this.y = 0; },
+  big() { return this.s > 1.02; },
+  draw() {
+    if (!this.el) return;
+    this.el.style.transform = this.big() ? `translate(${this.x.toFixed(1)}px,${this.y.toFixed(1)}px) scale(${this.s.toFixed(3)})` : '';
+    if (this.btn) this.btn.hidden = !this.big();
+  },
+  reset() { this.s = 1; this.x = this.y = 0; this.draw(); },
+  mid() { const r = this.el.getBoundingClientRect(); return [r.left + r.width / 2 - this.x, r.top + r.height / 2 - this.y]; },   // the photo's middle at its own size
+  keep() {   // the photo always covers its own place: no empty edge comes in
+    const mx = this.el.offsetWidth * (this.s - 1) / 2, my = this.el.offsetHeight * (this.s - 1) / 2;
+    this.x = Math.max(-mx, Math.min(mx, this.x)); this.y = Math.max(-my, Math.min(my, this.y));
+  },
+  zoomAt(s, px, py, c = this.mid(), s0 = this.s, x0 = this.x, y0 = this.y) {   // to size s; the photo's point under (px, py) stays there
+    const qx = (px - c[0] - x0) / s0, qy = (py - c[1] - y0) / s0;
+    this.s = Math.max(1, Math.min(4, s)); this.x = px - c[0] - qx * this.s; this.y = py - c[1] - qy * this.s;
+    if (!this.big()) { this.s = 1; this.x = this.y = 0; } else this.keep();
+    this.draw();
+  },
+  down(e) {
+    this.pts.set(e.pointerId, [e.clientX, e.clientY]); try { this.el.setPointerCapture(e.pointerId); } catch (_) {}
+    const v = [...this.pts.values()];
+    if (v.length === 2) this.g = { d: Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]) || 1, m: [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2], s: this.s, x: this.x, y: this.y, c: this.mid() };
+    else if (v.length === 1) { this.g = { p: [e.clientX, e.clientY], x: this.x, y: this.y }; this.t0 = { p: [e.clientX, e.clientY], t: Date.now(), moved: false }; }
+    if (v.length > 1 && this.t0) this.t0.moved = true;
+  },
+  move(e) {
+    if (!this.pts.has(e.pointerId) || !this.g) return;
+    this.pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const v = [...this.pts.values()], g = this.g;
+    if (v.length >= 2 && g.d) {
+      const d = Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]), m = [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2];
+      const qx = (g.m[0] - g.c[0] - g.x) / g.s, qy = (g.m[1] - g.c[1] - g.y) / g.s;   // the point that was under the fingers' middle
+      this.s = Math.max(1, Math.min(4, g.s * d / g.d)); this.x = m[0] - g.c[0] - qx * this.s; this.y = m[1] - g.c[1] - qy * this.s;
+      this.keep(); this.draw(); e.preventDefault(); return;
+    }
+    if (g.p) {
+      const dx = e.clientX - g.p[0], dy = e.clientY - g.p[1];
+      if (this.t0 && Math.hypot(dx, dy) > 10) this.t0.moved = true;
+      if (this.big()) { this.x = g.x + dx; this.y = g.y + dy; this.keep(); this.draw(); e.preventDefault(); }
+    }
+  },
+  up(e) {
+    if (!this.pts.has(e.pointerId)) return;
+    this.pts.delete(e.pointerId);
+    if (this.pts.size === 1) { const [p] = [...this.pts.values()]; this.g = { p, x: this.x, y: this.y }; return; }   // one finger left: it moves the photo
+    if (this.pts.size) return;
+    this.g = null; if (!this.big()) this.reset();
+    const t = this.t0; this.t0 = null;
+    if (!t || t.moved || Date.now() - t.t > 300 || e.type !== 'pointerup') return;
+    const now = Date.now(), last = this.tap;
+    if (last && now - last.t < 320 && Math.hypot(t.p[0] - last.p[0], t.p[1] - last.p[1]) < 30) {   // a double tap
+      this.tap = null; if (this.big()) this.reset(); else this.zoomAt(2.5, t.p[0], t.p[1]);
+    } else this.tap = { t: now, p: t.p };
+  }
+};
+{ const box = $('#igBox');
+  box.addEventListener('pointerdown', e => { if (PZ.el && e.target === PZ.el && e.button <= 0) PZ.down(e); });
+  box.addEventListener('pointermove', e => { if (PZ.el) PZ.move(e); });
+  ['pointerup', 'pointercancel'].forEach(t => box.addEventListener(t, e => { if (PZ.el) PZ.up(e); }));
+  box.addEventListener('wheel', e => {   // a Mac trackpad's pinch comes as ctrl + wheel
+    if (!PZ.el || e.target !== PZ.el || !e.ctrlKey) return;
+    e.preventDefault(); PZ.zoomAt(PZ.s * Math.exp(-e.deltaY * .01), e.clientX, e.clientY);
+  }, { passive: false });
+}
 $('#igPrev').onclick = () => IG.step(-1);
 $('#igKeep').onclick = () => IG.keep();
 $('#igDel').onclick = () => IG.del();
@@ -192,8 +264,8 @@ $('#igMemo').onclick = () => {   // from the album to the memo: its place opens 
 $('#igNext').onclick = () => IG.step(1);
 $('#ig').addEventListener('click', e => { if (e.target.id === 'ig') closePanel('ig'); });
 { let x0 = null, y0 = 0;   // swipe sideways (outside the photo itself) for the next one
-  $('#ig').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  $('#ig').addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) IG.step(dx < 0 ? 1 : -1); }, { passive: true }); }
+  $('#ig').addEventListener('touchstart', e => { if (e.touches.length > 1 || PZ.big()) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });   // not while two fingers zoom, or the photo is big (one finger moves it then)
+  $('#ig').addEventListener('touchend', e => { if (x0 == null || PZ.big()) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) IG.step(dx < 0 ? 1 : -1); }, { passive: true }); }
 function photosBtn(rule, ns) {
   const it = igItems(ns);
   if (it.length) rule.appendChild(mkBtn(`写真 ${it.length} ▸`, 'rl', () => IG.open(it, 0), 'この中の写真をまとめて見る'));
