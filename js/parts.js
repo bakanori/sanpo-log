@@ -365,6 +365,7 @@ function syncTools() {
 }
 function closePanel(id, quiet) {
   const p = $('#' + id); p.classList.remove('open');
+  if (typeof Guide !== 'undefined') Guide.unpoint();   // 使い方's ring belongs to what was on the screen
   document.body.classList.remove(id + '-open');
   if (id === 'sheet' || id === 'wsheet') { $('#editBar').hidden = true; document.body.classList.remove('editing'); }
   if (id === 'sheet') { p.classList.remove('writing'); document.body.classList.remove('composing', 'composing-day'); composeFrom = null; composeDay = null; }
@@ -372,7 +373,7 @@ function closePanel(id, quiet) {
   if (id === 'wsheet') { curWalk = null; theirDay = null; editing = null; Replay.stop(); welcomeDay = null; }
   if (id === 'drawer') syncTools();
   if (id === 'ig') IG.clear();
-  if (['sheet', 'wsheet', 'drawer', 'modal'].includes(id) && typeof Notice !== 'undefined') Notice.soon(900);   // a card that waited for this (one an opening, v2.31.0)
+  if (['sheet', 'wsheet', 'drawer', 'modal', 'guide'].includes(id) && typeof Notice !== 'undefined') Notice.soon(900);   // a card that waited for this (one an opening, v2.31.0)
   if (['sheet', 'wsheet', 'drawer'].includes(id) && typeof Next !== 'undefined') Next.soon(500);   // v2.27.0: 次は、となりの町 comes back into view
   if (['sheet', 'wsheet', 'drawer'].includes(id) && SHEET.small[id]) {   // next time it opens at 80% again (after it has slid away)
     SHEET.small[id] = false; sheetBody();
@@ -442,12 +443,12 @@ function toast(s, ms, act) {   // act: [label, fn] — one button, e.g. もど�
   if (act) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = act[0]; b.onclick = e => { e.stopPropagation(); clearTimeout(toastT); t.classList.remove('show', 'act'); act[1](); }; t.appendChild(b); }
   toastSpot(); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show', 'act'), ms || 2400);
 }
-/* v2.31.1: on a phone a card (記録を守る・バックアップ・おかえり・月はじめ・次は) sits where a notice comes:
+/* v2.31.1: on a phone a card (記録を守る・バックアップ・おかえり・月はじめ・使い方・次は) sits where a notice comes:
    the notice goes just above the card, never over its buttons. With a page open the notice is at the top already. */
 function toastSpot() {
   const t = $('#toast'), b = document.body.classList; t.style.top = ''; t.style.bottom = '';
   if (!b.contains('sp') || !matchMedia('(max-width:720px)').matches || ['ig-open', 'sheet-open', 'wsheet-open', 'drawer-open'].some(c => b.contains(c))) return;
-  const c = ['#keepPill', '#bkPill', '#okPill', '#monPill', '#nextCard'].map(s => $(s)).find(e => e && !e.hidden && getComputedStyle(e).display !== 'none');
+  const c = ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill', '#nextCard'].map(s => $(s)).find(e => e && !e.hidden && getComputedStyle(e).display !== 'none');
   if (c) { t.style.top = 'auto'; t.style.bottom = Math.round(innerHeight - c.getBoundingClientRect().top + 12) + 'px'; }
 }
 
