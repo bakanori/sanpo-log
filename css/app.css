@@ -1043,3 +1043,63 @@ body.ig-open #toast,body.ig-open.sheet-open #toast,body.ig-open.drawer-open #toa
 #ig .igf.pic{overflow:hidden}
 #ig .igImg{touch-action:none;transform-origin:50% 50%;object-fit:contain;max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #ig .igzoom{position:absolute;right:10px;bottom:10px;z-index:3;font:inherit;font-size:12px;letter-spacing:.04em;padding:6px 12px;border-radius:999px;border:1px solid var(--hair);background:rgba(255,255,255,.94);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
+/* 使い方 (v2.33.0): the things to try, coloured in once done; the entrance at the top of 設定; a ring that points */
+.gEntry{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:12px 14px;border:1px solid var(--hair);border-radius:12px;background:#fff;text-align:left;color:var(--ink);transition:border-color var(--ui)}
+.gEntry:hover{border-color:var(--ink)}
+.gEntry .t{flex:1;min-width:0}
+.gEntry .t b{display:block;font-size:15px;font-weight:700;letter-spacing:.04em}
+.gEntry .t #gEntrySub{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.gEntry .go{font-size:18px;color:var(--mute)}
+.gDots{display:flex;gap:4px;margin-top:8px}
+.gDots i{width:16px;height:6px;border-radius:3px;background:var(--grid)}
+.gDots i.on{background:var(--accent)}
+#guide{position:fixed;inset:0;background:rgba(239,239,234,.82);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:42;padding:20px}
+#guide.open{display:flex;animation:fade .3s both}
+#guide .card{padding-bottom:22px}
+#guide .lead{font-size:13px;color:var(--ink);margin-top:8px;line-height:1.7}
+#guide .lead small{display:block;font:12px/1.6 var(--sans);color:var(--mute);margin-top:2px;letter-spacing:0}
+#guide .cnt{display:flex;align-items:center;gap:10px;margin-top:12px;font:12px/1 var(--mono);color:var(--mute);letter-spacing:.1em}
+#guide .cnt .gDots{margin-top:0}
+#guide .gSec{margin-top:18px;font:12px/1 var(--mono);color:var(--mute);letter-spacing:.12em;display:flex;align-items:center;gap:10px}
+#guide .gSec:after{content:"";flex:1;height:1px;background:var(--hair)}
+.gIt{display:grid;grid-template-columns:22px 1fr auto;gap:0 10px;align-items:start;width:100%;padding:11px 0;border-bottom:1px solid var(--grid);text-align:left;color:var(--ink)}
+.gIt .m{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--hair);margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;line-height:1}
+.gIt.done .m{background:var(--accent);border-color:var(--accent)}
+.gIt.new .m{animation:gPop .7s var(--ease-out) .3s both}
+@keyframes gPop{0%{background:#fff;border-color:var(--hair);color:#fff;transform:scale(.6)}55%{transform:scale(1.25)}100%{transform:none}}
+.gIt .tx{min-width:0}
+.gIt .tx b{display:block;font-size:14px;font-weight:700;letter-spacing:.03em}
+.gIt.done .tx b{color:var(--mute);font-weight:500}
+.gIt .dd{display:block;font-size:12px;line-height:1.65;color:#555;margin-top:3px}
+.gIt .nl{display:block;font-size:11px;line-height:1;color:var(--accent-ink);letter-spacing:.06em;margin-bottom:5px;font-weight:700}
+.gIt{position:relative}
+.gIt.next .tx{grid-column:2/4}
+.gIt.next .nl,.gIt.next .tx b{padding-right:96px}
+.gIt .try{position:absolute;right:10px;top:11px;font-size:12px;letter-spacing:.04em;padding:7px 11px;border-radius:999px;border:1px solid var(--ink);background:#fff;white-space:nowrap}
+.gIt .nx{color:var(--mute);font-size:18px;line-height:1;padding-top:1px}
+.gIt.next{background:rgba(255,79,0,.05);margin:4px -10px 0;padding:11px 10px;width:calc(100% + 20px);border-radius:10px;border-bottom-color:transparent}
+@media (hover:hover){.gIt:hover .tx b{text-decoration:underline;text-underline-offset:3px}}
+.gQ{border-bottom:1px solid var(--grid)}
+.gQ summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:12px 0;font-size:13px;color:var(--ink)}
+.gQ summary::-webkit-details-marker{display:none}
+.gQ summary:after{content:"＋";color:var(--mute)}
+.gQ[open] summary:after{content:"−"}
+#guide .gQ p{margin:0 0 12px;font-size:12px;line-height:1.75;color:#555}
+.gMore{display:inline-block;margin-top:16px;font-size:12px;color:var(--mute)}
+#guidePill{position:fixed;left:14px;right:14px;bottom:calc(172px + var(--safe-b));z-index:5;padding:14px 16px 12px;border-radius:14px;background:#fff;border:1px solid var(--hair);box-shadow:0 10px 30px rgba(0,0,0,.12);animation:rise var(--t-move) var(--ease-out) both}
+body:not(.sp) #guidePill{left:auto;right:calc(22px + var(--safe-r));bottom:calc(110px + var(--safe-b));width:360px}
+#guidePill p{font-size:14px;line-height:1.6;color:var(--ink);margin:0 0 10px}
+#guidePill p b{font-size:15px;font-weight:700}
+#guidePill .acts{display:flex;gap:8px;flex-wrap:wrap}
+#guidePill .btn{min-height:44px;font-size:13px}
+body.first #guidePill,body.sheet-open #guidePill,body.wsheet-open #guidePill,body.drawer-open #guidePill,body.rec #guidePill{display:none}
+body:has(#guidePill:not([hidden])) #nextCard,body:has(#guidePill:not([hidden])) #okPill{display:none}
+body.sp:has(#hlbar.on) #guidePill{bottom:calc(236px + var(--safe-b))}
+#gRing{position:fixed;z-index:60;border:3px solid var(--accent);pointer-events:none;box-shadow:0 0 0 7px rgba(255,79,0,.18);animation:gRing 1.2s var(--ease-out) 2}
+@keyframes gRing{0%{box-shadow:0 0 0 0 rgba(255,79,0,.45)}100%{box-shadow:0 0 0 14px rgba(255,79,0,0)}}
+#gTip{position:fixed;z-index:61;transform:translateX(-50%);white-space:nowrap;max-width:calc(100vw - 24px);padding:9px 13px;border-radius:999px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;letter-spacing:.05em;line-height:1.2;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.2);animation:fade .3s both}
+#gTip:after{content:'';position:absolute;left:var(--tx,50%);bottom:-5px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);background:inherit}
+#gTip.below:after{bottom:auto;top:-5px}
+#gRing[hidden],#gTip[hidden]{display:none}
+#mBackup.flash,#mWhere.flash{animation:keepflash 1.6s ease-out}
+@media (prefers-reduced-motion:reduce){.gIt.new .m,#gRing,#mBackup.flash,#mWhere.flash{animation:none}}
