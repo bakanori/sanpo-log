@@ -20,7 +20,7 @@ def check(name, ok, got=None):
     (PASSES if ok else FAILS).append(name)
     print(('  ok   ' if ok else '  FAIL ') + name + ('' if ok else f'   got: {got!r}'))
 
-INIT = """try { localStorage.setItem('sanpo-started', '1'); } catch (e) {}
+INIT = """try { localStorage.setItem('sanpo-started', '1'); if (!localStorage.getItem('sanpo-guide')) localStorage.setItem('sanpo-guide', '{"card":1}'); } catch (e) {}   // 使い方's card: only in its own check
 window.hexRgb = h => { const v = parseInt(h.slice(1), 16); return `rgb(${v >> 16}, ${v >> 8 & 255}, ${v & 255})`; };
 window.__opened = []; window.open = u => { window.__opened.push(u); return null; };
 window.__clip = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText: async () => window.__clip, writeText: async () => {} } });"""
@@ -320,6 +320,48 @@ async def app(b, phone, base):
       await Thumbs.del(['tzoom1', 'tzoom2']);   // leave no practice photos (the backup card counts them)
       return a; }""")
     check(f'{tag}: 2本指で、写真だけ拡大 — zoom, move while big, もとの大きさに, double tap in and back, the next photo at its own size', r == [True, True, True, True, True, True, True, 2.5, 1, 1, '', True, True], r)
+    # v2.33.0 使い方: the top of 設定; the things to try, coloured in from the records, one つぎは、これ; a row closes it and points at its
+    # button (a ring and a word that never take the touch, gone at the next touch); こまったとき; Esc closes; once, from the second day, as a card
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [], sp = document.body.classList.contains('sp');
+      ['sheet', 'wsheet', 'drawer', 'modal', 'guide'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true)); await wait(400);
+      ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill'].forEach(s => $(s).hidden = true); $('#toast').classList.remove('show', 'act');
+      $('#bData').onclick(); await wait(300);
+      const top = $('#modal .card .mbox'), its = Guide.items();
+      a.push(top.id === 'mGuide' && top.querySelector('h4').textContent === '使い方', $('#gEntryDots').children.length === its.length);
+      $('#gOpen').click(); await wait(500);
+      a.push(!$('#modal').classList.contains('open') && $('#guide').classList.contains('open'));
+      const want = ['nuru', 'nokosu', sp ? 'sanpo' : '', 'shashin', 'yotta', 'furikaeru', env().phone ? 'home' : '', 'backup'].filter(Boolean);
+      let rows = [...document.querySelectorAll('#gList .gIt')];
+      a.push(rows.map(b => b.dataset.id).join() === want.join());
+      a.push(rows.every((b, i) => b.classList.contains('done') === its[i].ok), rows.find(b => b.dataset.id === 'nokosu').classList.contains('done'));   // from the records
+      const nx = rows.filter(b => b.classList.contains('next'));
+      a.push(nx.length === 1 && nx[0] === rows.find(b => !b.classList.contains('done')) && !!nx[0].querySelector('.try') && rows.filter(b => b.querySelector('.try')).length === 1);
+      a.push($('#gCount').textContent === `${its.filter(x => x.ok).length} / ${its.length}`, document.querySelectorAll('#gDots .on').length === its.filter(x => x.ok).length);
+      // a memo with a photo link and a place it stopped at colours in 写真 and 寄ったところ
+      Store.putNote({ id: 'guide1', k: D.towns['14204'][2].k, d: today(), t: '使い方', p: ['https://www.instagram.com/p/guidetest/'], s: { n: '小町通り' } });
+      Guide.render(); rows = [...document.querySelectorAll('#gList .gIt')];
+      a.push(['shashin', 'yotta'].every(id => rows.find(b => b.dataset.id === id).classList.contains('done')));
+      Store.delNote('guide1');
+      // こまったとき, and the README
+      a.push(document.querySelectorAll('#guide details.gQ').length, $('#guide .gMore').href.startsWith('https://github.com/bakanori/sanpo-log'));
+      // a row: the guide closes and the button is pointed at
+      Guide.render(); document.querySelector('#gList .gIt[data-id=nokosu]').click(); await wait(700);
+      const R = $('#gRing').getBoundingClientRect(), F = $('#fab').getBoundingClientRect(), Tp = $('#gTip').getBoundingClientRect();
+      a.push(!$('#guide').classList.contains('open'), !$('#gRing').hidden && R.left < F.left && R.right > F.right && R.top < F.top && R.bottom > F.bottom, Tp.bottom < F.top, $('#gTip').textContent);
+      a.push(getComputedStyle($('#gRing')).pointerEvents === 'none' && getComputedStyle($('#gTip')).pointerEvents === 'none');
+      document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(50);
+      a.push($('#gRing').hidden && $('#gTip').hidden);   // gone at the next touch
+      Guide.open(); await wait(300); up(); a.push($('#guide').classList.contains('open'));   // Esc
+      // the card: once, from the second day (the first day has its own), only when something is left and something is done
+      const real0 = Guide.day0; localStorage.removeItem('sanpo-guide'); Notice.done = false;
+      try {
+        Guide.day0 = () => today(); a.push(guidePill());
+        Guide.day0 = () => '2020-01-01'; a.push(guidePill(), !$('#guidePill').hidden, /^このアプリで、できることあと \\d+つ あります。/.test($('#guideTxt').textContent), Notice.out());
+        $('#guideGo').click(); await wait(400); a.push($('#guidePill').hidden, $('#guide').classList.contains('open'));
+        closePanel('guide'); a.push(guidePill());   // once
+      } finally { Guide.day0 = real0; Guide.put({ card: 1 }); $('#guidePill').hidden = true; closePanel('guide', true); clearTimeout(Notice.t); Notice.done = true; }
+      return a; }""")
+    check(f'{tag}: 使い方 — at the top of 設定; coloured in from the records, one つぎは、これ; a row points at its button (gone at the next touch); こまったとき; Esc; the card once, from the second day', r == [True] * 10 + [4, True, True, True, True, 'ここを押すと、書けます', True, True, False, False, True, True, True, True, True, True, False], r)
     # v2.31.2 iPhone: two fingers zoom the map only — never the whole screen (pages, cards and questions keep their size)
     r = await m.evaluate("""() => { const t = s => { const e = $(s); return e ? getComputedStyle(e).touchAction : null; };
       return [t('#map'), t('body'), t('#sheet'), t('#sheet .pbody'), t('#modal'), t('#bkPill'), t('#fab')]; }""")
