@@ -281,6 +281,45 @@ async def app(b, phone, base):
       } finally { [keepPill, backupPill, okaeriPill, monthPill] = real; ['#keepPill', '#bkPill', '#okPill', '#monPill'].forEach(s => $(s).hidden = true); Notice.done = true; }
       return a; }""")
     check(f'{tag}: お知らせは開くたびに1枚まで — 記録を守る → バックアップ → おかえり → 月はじめ, the first with something to say; the next opening again; waits while a page is open', r == ['keep,backup', 'keep,backup', 'keep,backup,keep,backup', 'waits', 'keep,backup'], r)
+    # v2.32.0 さんぽ中、地図がついてくる: いま ここ near an edge → the map slides (same size); not right after a hand moved it; not with a page open
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [];
+      ['sheet', 'wsheet', 'drawer', 'modal'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true)); await wait(500);
+      const real = Rec.st, realMe = me, mm = mapMoved;
+      const at = (sx, sy) => { const [x, y] = toWorld(sx, sy), [lng, lat] = unproj(x, y); return { coords: { latitude: lat, longitude: lng, accuracy: 8 } }; };
+      try {
+        Rec.st = { d: today(), t: Date.now(), segs: [[]] };
+        mapMoved = 0; const s0 = V.s; Rec.add(at(W - 12, H / 2)); await wait(1200);
+        let [sx, sy] = toScreen(me.x, me.y); a.push(sx > 60 && sx < W - 60 && sy > 120 && sy < H - 120, Math.abs(V.s / s0 - 1) < 1e-6);
+        mapMoved = Date.now(); Rec.add(at(W - 12, H / 2 + 40)); await wait(1200);
+        [sx] = toScreen(me.x, me.y); a.push(sx > W - 30);
+        mapMoved = 0; selectTown(0, false); await wait(900); Rec.add(at(W - 12, H / 2 - 40)); await wait(1200);
+        [sx] = toScreen(me.x, me.y); a.push(sx > W - 30);
+        closePanel('sheet', true); await wait(400);
+      } finally { Rec.st = real; me = realMe; mapMoved = mm; Rec.save(true); Rec.paint(); drawRec(); drawMe(); }
+      return a; }""")
+    check(f'{tag}: さんぽ中、地図がついてくる — near an edge the map slides (same size); not right after a hand moved it, nor with a page open', r == [True, True, True, True], r)
+    # v2.32.0 2本指で、写真だけ拡大: two fingers zoom the photo; one finger moves it while big; 「もとの大きさに」; a double tap in and back; the next photo comes at its own size
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [];
+      const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d');
+      g.fillStyle = '#8ab'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#c33'; g.fillRect(300, 250, 200, 100);
+      const src = c.toDataURL('image/jpeg', .8); await Thumbs.put('tzoom1', src, false, src); await Thumbs.put('tzoom2', src, false, src);
+      IG.open([{ img: 'tzoom1', cap: 'a' }, { img: 'tzoom2', cap: 'b' }], 0); await wait(900);
+      const im = $('#ig .igImg'), r0 = im.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+      const pe = (t, id, x, y) => im.dispatchEvent(new PointerEvent(t, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: id === 1 }));
+      const tap2 = async () => { for (let k = 0; k < 2; k++) { pe('pointerdown', 1, cx, cy); pe('pointerup', 1, cx, cy); await wait(120); } };
+      pe('pointerdown', 1, cx - 30, cy); pe('pointerdown', 2, cx + 30, cy);
+      for (let k = 1; k <= 6; k++) { pe('pointermove', 1, cx - 30 - 12 * k, cy); pe('pointermove', 2, cx + 30 + 12 * k, cy); }
+      pe('pointerup', 1, cx - 102, cy); pe('pointerup', 2, cx + 102, cy); await wait(100);
+      a.push(PZ.s > 2 && PZ.s <= 4, !$('#ig .igzoom').hidden, /scale\\(/.test(im.style.transform));
+      const x1 = PZ.x; pe('pointerdown', 1, cx, cy); pe('pointermove', 1, cx + 40, cy); pe('pointerup', 1, cx + 40, cy);
+      a.push(PZ.x > x1);
+      $('#ig .igzoom').click(); await wait(50); a.push(PZ.s === 1, im.style.transform === '', $('#ig .igzoom').hidden);
+      await tap2(); a.push(Math.round(PZ.s * 10) / 10); await tap2(); a.push(PZ.s);
+      await tap2(); IG.step(1); await wait(600); a.push(PZ.s, $('#ig .igImg').style.transform, $('#ig .igzoom').hidden);
+      closePanel('ig', true); await wait(300); a.push(PZ.el === null);
+      await Thumbs.del(['tzoom1', 'tzoom2']);   // leave no practice photos (the backup card counts them)
+      return a; }""")
+    check(f'{tag}: 2本指で、写真だけ拡大 — zoom, move while big, もとの大きさに, double tap in and back, the next photo at its own size', r == [True, True, True, True, True, True, True, 2.5, 1, 1, '', True, True], r)
     # v2.31.2 iPhone: two fingers zoom the map only — never the whole screen (pages, cards and questions keep their size)
     r = await m.evaluate("""() => { const t = s => { const e = $(s); return e ? getComputedStyle(e).touchAction : null; };
       return [t('#map'), t('body'), t('#sheet'), t('#sheet .pbody'), t('#modal'), t('#bkPill'), t('#fab')]; }""")
