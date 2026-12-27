@@ -77,6 +77,7 @@ function fitView(bb) {
 }
 const SMIN = .0004, SMAX = 8;
 let anim = null;
+let mapMoved = 0;   // when a hand last moved the map (v2.32.0: さんぽ's following waits a while after it)
 const ease = t => t < .5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 function flyTo(T, dur = 900) {
   cancelAnimationFrame(anim && anim.raf);
@@ -84,7 +85,7 @@ function flyTo(T, dur = 900) {
   const ls0 = Math.log(F.s), ls1 = Math.log(T.s);
   // zoom out a little in the middle when travelling far (feels like a camera)
   const dist = Math.hypot(T.cx - F.cx, T.cy - F.cy) / Math.max(W * Math.max(F.s, T.s), 1e-9);
-  const bump = Math.min(1.2, dist * .6);
+  const bump = T.flat ? 0 : Math.min(1.2, dist * .6);   // flat: a quiet slide, no camera swing (さんぽ's following)
   $('#gLabel').style.opacity = 0;
   return new Promise(res => {
     const step = now => {
@@ -878,12 +879,12 @@ svg.addEventListener('pointermove', e => {
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     V.s = Math.min(SMAX, Math.max(SMIN, pinch.s * pinch.d / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))));
     V.cx = pinch.w[0] - (mx - W / 2) * V.s; V.cy = pinch.w[1] - (my - H / 2) * V.s;
-    stopAnim(); applyView(); $('#gLabel').style.opacity = 0; return;
+    stopAnim(); applyView(); $('#gLabel').style.opacity = 0; mapMoved = Date.now(); return;
   }
   if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 5) { drag.moved = true; stopAnim(); $('#gLabel').style.opacity = 0; svg.style.cursor = 'grabbing'; }
-    if (drag.moved) { V.cx = drag.cx - dx * V.s; V.cy = drag.cy - dy * V.s; applyView(); }
+    if (drag.moved) { V.cx = drag.cx - dx * V.s; V.cy = drag.cy - dy * V.s; applyView(); mapMoved = Date.now(); }
   }
   if (e.pointerType === 'mouse') hoverAt(e);
 });
@@ -913,7 +914,7 @@ svg.addEventListener('wheel', e => {
   const w = toWorld(e.clientX, e.clientY);
   V.s = Math.min(SMAX, Math.max(SMIN, V.s * f));
   V.cx = w[0] - (e.clientX - W / 2) * V.s; V.cy = w[1] - (e.clientY - H / 2) * V.s;
-  applyView(); $('#gLabel').style.opacity = 0; settle();
+  applyView(); $('#gLabel').style.opacity = 0; settle(); mapMoved = Date.now();
 }, { passive: false });
 
 function clickOn(t, e) {
