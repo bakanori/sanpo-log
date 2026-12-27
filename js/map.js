@@ -666,6 +666,7 @@ function up() {
   if (IG.on()) return closePanel('ig');
   if ($('#join').classList.contains('open')) return closePanel('join');
   if ($('#geo').classList.contains('open')) return closePanel('geo');
+  if ($('#guide').classList.contains('open')) return closePanel('guide');
   if ($('#modal').classList.contains('open')) return closePanel('modal');
   if (Pane.open() && Pane.stack.length && !editing) return Pane.back();
   if ($('#sheet').classList.contains('open')) { Pane.clear(); return closePanel('sheet'); }
@@ -706,8 +707,9 @@ const Replay = {
   start(d) {
     if (W < 720) sheetTo('wsheet', true);
     const its = this.items(d), w = Store.walks.get(d) || {};
-    if (w.trk) return this.startTrack(d, w, its);
+    if (w.trk) { Guide.mark('tadoru'); return this.startTrack(d, w, its); }   // 使い方: 一日を、ふりかえる (v2.33.0)
     if (its.length < 2) return toast('たどるには、場所の分かるメモが2つ以上いります');
+    Guide.mark('tadoru');
     this.stop(true);
     this.on = true; this.d = d;
     document.body.classList.add('replaying');
