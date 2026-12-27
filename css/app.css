@@ -1039,3 +1039,7 @@ body.ig-open #toast,body.ig-open.sheet-open #toast,body.ig-open.drawer-open #toa
 #gTown.stq #railStR,#gTown.stq #railSt{display:none}
 /* v2.31.2 iPhone: two fingers on a page, a card or a question zoomed the whole screen (and it stayed). Only the map zooms (#map: touch-action none, its own pinch) */
 *{touch-action:pan-x pan-y}
+/* v2.32.0 2本指で、写真だけ拡大: the photo takes the fingers (the screen does not zoom), stays in its frame; 「もとの大きさに」 while big */
+#ig .igf.pic{overflow:hidden}
+#ig .igImg{touch-action:none;transform-origin:50% 50%;object-fit:contain;max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#ig .igzoom{position:absolute;right:10px;bottom:10px;z-index:3;font:inherit;font-size:12px;letter-spacing:.04em;padding:6px 12px;border-radius:999px;border:1px solid var(--hair);background:rgba(255,255,255,.94);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer}
