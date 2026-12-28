@@ -1103,3 +1103,37 @@ body.sp:has(#hlbar.on) #guidePill{bottom:calc(236px + var(--safe-b))}
 #gRing[hidden],#gTip[hidden]{display:none}
 #mBackup.flash,#mWhere.flash{animation:keepflash 1.6s ease-out}
 @media (prefers-reduced-motion:reduce){.gIt.new .m,#gRing,#mBackup.flash,#mWhere.flash{animation:none}}
+/* v2.34.0 ＋ の画面を軽く: the tools used now and then wait under 「…」 — one row on a phone */
+#fMore{font-size:15px;letter-spacing:.12em;padding:0 13px 4px;color:#555}
+.ftools .fbr{display:none}
+#sheet.writing #fTools:not(.more) .tl.mo{display:none}
+#sheet.writing #fTools.more .fbr{display:block;flex-basis:100%;height:0}
+@media (max-width:720px){#sheet.writing #fTools .tl{padding:0 11px}#sheet.writing #fTools #fMore{padding:0 13px 4px}}
+/* v2.34.0 記録のありか: the way first (grey: orange is for footprints), why under it, small */
+#mSafe.warn{background:#f1f0ec}
+#mSafe .sm{display:block;font-size:12px;line-height:1.65;color:#5f5f59;margin-top:4px}
+#a2hsFold summary{display:inline-flex;align-items:center;min-height:44px;font-size:13px;color:#55554f;text-decoration:underline;text-underline-offset:4px;cursor:pointer;list-style:none}
+#a2hsFold summary::-webkit-details-marker{display:none}
+#a2hsFold summary:after{content:' ›';white-space:pre}
+#a2hsFold[open] summary:after{content:' ⌄'}
+#a2hsFold[hidden]{display:none}
+#a2hsFold p{margin:0 0 4px}
+/* v2.34.0 次は、となりの町: one line — the nearest; 「ほか 2」 opens the three */
+#nextList .nx .lb{display:none;font-style:normal;font-size:12px;color:var(--mute);letter-spacing:.06em;flex:none}
+#nextCard.fold{padding:0 4px 0 16px}
+#nextCard.fold .hd{position:absolute;top:0;right:4px;bottom:0;min-height:0;gap:0}
+#nextCard.fold .hd>span{display:none}
+#nextCard.fold #nextList{padding-right:120px}
+#nextCard.fold.solo #nextList{padding-right:48px}
+#nextCard.fold #nextList .nx:not(:first-child){display:none}
+#nextCard.fold #nextList .nx{border-top:0;justify-content:flex-start;min-height:54px}
+#nextCard.fold #nextList .nx .lb{display:inline}
+#nextCard.fold #nextList .nx b{flex:1;min-width:0}
+#nextCard.fold #nextX{margin-right:0}
+#nextMore{min-height:44px;padding:0 4px;background:none;border:0;margin-left:auto}
+#nextMore span{display:inline-block;border:1px solid var(--hair);border-radius:999px;padding:6px 11px;font-size:12px;letter-spacing:.04em;color:#555;background:#fff;white-space:nowrap}
+#nextMore[hidden]{display:none}
+#nextCard:not(.fold) .hd>span{flex:1}
+/* v2.34.0 PC: behind the counts, a soft white — town names don't run into the numbers */
+body:not(.sp) #stats{position:relative}
+body:not(.sp) #stats:before{content:'';position:absolute;left:-70px;right:-40px;top:-40px;bottom:-28px;background:radial-gradient(ellipse 60% 62% at 62% 42%,rgba(255,255,255,.96) 62%,rgba(255,255,255,0) 100%);z-index:-1;pointer-events:none}
