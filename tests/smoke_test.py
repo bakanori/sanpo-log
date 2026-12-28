@@ -47,7 +47,7 @@ async def app(b, phone, base):
     await m.evaluate("() => jumpTo(D.towns['14204'].find(t => t.n === '小町二丁目').k)"); await m.wait_for_timeout(1500)
     await m.click('#fab'); await m.wait_for_timeout(500)
     w = await m.evaluate("() => [$('#sheet').classList.contains('writing'), $('#cWhen').textContent, $('#cWhere').textContent, [...document.querySelectorAll('#fTools .tl')].filter(b => b.offsetParent).map(b => b.textContent.replace(/ ▾/, '')), getComputedStyle($('#fab')).display]")
-    tools = (['撮る'] if phone else []) + ['写真を選ぶ', '寄ったところ', '写真のリンク', '道のり']   # 撮る: a phone's camera (v2.22.0)
+    tools = (['撮る'] if phone else []) + ['写真を選ぶ', '寄ったところ', '…']   # 撮る: a phone's camera (v2.22.0); …: the links and GPX (v2.34.0)
     check(f'{tag}: ＋ on a town\'s page: いつ・どこ on top, ' + '・'.join(tools), w == [True, '今日', '小町二丁目', tools, 'none'], w)
     await m.fill('#fText', 'テストの散歩 #テスト'); await m.click('#fSave'); await m.wait_for_timeout(900)
     r = await m.evaluate("() => { const x = [...Store.notes.values()].find(n => n.t.startsWith('テストの散歩')); return x && [placeName(x.k), x.tags, document.querySelectorAll('#sEntries .entry').length, $('#sheet').classList.contains('writing'), $('#sheet').classList.contains('open')]; }")
@@ -81,7 +81,7 @@ async def app(b, phone, base):
     check(f'{tag}: a memo reads words first; its buttons are one row at the bottom, all alike', ok, r)
     # an Instagram link pasted into the memo becomes a photo mark
     await m.evaluate("() => { plus(); const e = new Event('paste', { bubbles: true, cancelable: true }); e.clipboardData = { getData: () => 'https://www.instagram.com/p/TEST12345/' }; $('#fText').dispatchEvent(e); }"); await m.wait_for_timeout(400)
-    check(f'{tag}: a pasted Instagram link becomes a photo', await m.evaluate("() => parseLinks($('#fLinks').value).length === 1 && $('#fLinkT').textContent === '写真のリンク 1'"))
+    check(f'{tag}: a pasted Instagram link becomes a photo (and its button comes out of …)', await m.evaluate("() => parseLinks($('#fLinks').value).length === 1 && $('#fLinkT').textContent === 'Instagram・X のリンク 1' && $('#fTools').classList.contains('more') && !!$('#fLinkT').offsetParent"))
     # 撮る (v2.22.0): the camera at once (capture), one shot; it keeps its file → one line offers スマホのアルバムにも保存 (the phone's share screen)
     r = await m.evaluate("""async () => {
       const real = HTMLInputElement.prototype.click, catchFile = fn => { let g = null; HTMLInputElement.prototype.click = function () { if (this.type === 'file') g = this; else real.call(this); }; fn(); HTMLInputElement.prototype.click = real; return g; };
@@ -211,7 +211,7 @@ async def app(b, phone, base):
       if (location.hash !== '#14204') { go('14204'); await wait(3000); }
       Next.sig = '?'; Next.update(); await wait(400);
       const a = [], rows = [...document.querySelectorAll('#nextList .nx')], T = townData, walked = T.towns.map((t, i) => isV(t.k) ? i : -1).filter(i => i >= 0);
-      a.push([getComputedStyle($('#nextCard')).display !== 'none', rows.length >= 1 && rows.length <= 3, Next.pick().every(x => !isV(x.k) && walked.some(w => T.adj[w].has(x.i))), !!$('#nextEdge').getAttribute('d'), rows.every(b => b.getBoundingClientRect().height >= 44)]);
+      a.push([getComputedStyle($('#nextCard')).display !== 'none', rows.length >= 1 && rows.length <= 3, Next.pick().every(x => !isV(x.k) && walked.some(w => T.adj[w].has(x.i))), !!$('#nextEdge').getAttribute('d'), rows.filter(b => b.getClientRects().length).every(b => b.getBoundingClientRect().height >= 44)]);
       const k = Next.pick()[0].k; rows[0].click(); await wait(1300);
       a.push([$('#sheet').classList.contains('open'), !!S.sel && S.sel.key === k, getComputedStyle($('#nextCard')).display]);
       tidy(); await wait(800);
@@ -320,6 +320,50 @@ async def app(b, phone, base):
       await Thumbs.del(['tzoom1', 'tzoom2']);   // leave no practice photos (the backup card counts them)
       return a; }""")
     check(f'{tag}: 2本指で、写真だけ拡大 — zoom, move while big, もとの大きさに, double tap in and back, the next photo at its own size', r == [True, True, True, True, True, True, True, 2.5, 1, 1, '', True, True], r)
+    # v2.34.0 軽く・解決から・静かに: ＋ says the place once (どこ), its tools are one row (the links and GPX under 「…」, named for what they do);
+    # 記録のありか starts with the way (grey, why under it small, the steps, moving the photos folded); 次は、となりの町 is one line (ほか 2 opens
+    # the three, たたむ folds them); on a PC the counts have a soft white behind them
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [], sp = document.body.classList.contains('sp');
+      const tidy = () => ['sheet', 'wsheet', 'drawer', 'modal', 'guide'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true));
+      tidy(); await wait(400); ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill'].forEach(s => $(s).hidden = true); $('#toast').classList.remove('show', 'act');
+      // ＋
+      const said = [], t0 = window.toast, g0 = window.getPos; window.toast = (s, ms, act) => { said.push(s); return t0(s, ms, act); };
+      $('#fLinks').value = ''; paintLinks();   // a fresh page: no link left in the draft
+      window.getPos = async () => ({ lat: 35.3197, lng: 139.5528, acc: 20 });   // 鎌倉 小町, as if the phone said so
+      try { plus(); for (let i = 0; i < 40 && !document.body.classList.contains('composing'); i++) await wait(150); await wait(600); } finally { window.toast = t0; window.getPos = g0; }
+      const vis = [...document.querySelectorAll('#fTools .tl')].filter(b => b.offsetParent);
+      a.push(document.body.classList.contains('composing') && (!sp || said.some(s => s.startsWith('現在地を確認'))), !said.some(s => s.startsWith('いまの場所')), !($('#toast').classList.contains('show') && $('#toast').textContent.startsWith('現在地を確認')));
+      a.push(vis.map(b => b.textContent).join('・'), new Set(vis.map(b => Math.round(b.getBoundingClientRect().top))).size, $('#fMore').getAttribute('aria-expanded'));
+      $('#fMore').click(); await wait(200);
+      const vis2 = [...document.querySelectorAll('#fTools .tl')].filter(b => b.offsetParent), L = $('#fLinkT').getBoundingClientRect(), M = $('#fMore').getBoundingClientRect();
+      a.push(vis2.slice(-2).map(b => b.textContent).join('・'), L.top > M.bottom - 2, $('#fMore').getAttribute('aria-expanded'));
+      $('#fMore').click(); await wait(200); a.push(!$('#fLinkT').offsetParent && !$('#fGpxT').offsetParent);
+      $('#cX').click(); await wait(500); tidy(); await wait(300);
+      // 記録のありか, as an iPhone in the browser sees it
+      const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+      const ua0 = Object.getOwnPropertyDescriptor(navigator, 'userAgent'), kept0 = kept; Object.defineProperty(navigator, 'userAgent', { get: () => IOS, configurable: true }); kept = false;
+      try {
+        $('#bData').onclick(); await wait(400); a2hsText();
+        const m = $('#mSafe'), bg = getComputedStyle(m).backgroundColor;
+        a.push(m.querySelector('b').textContent, m.querySelector('.go').textContent, m.querySelector('.sm').textContent.includes('7日開かない間に'), bg !== 'rgb(255, 241, 232)' && bg === 'rgb(241, 240, 236)');
+        a.push($('#a2hs').hidden, $('#a2hsBox .rule').textContent, $('#a2hsSteps').children.length, !$('#a2hsFold').hidden && !$('#a2hsFold').open && $('#a2hsNote').textContent.includes('バックアップから戻す'));
+        m.querySelector('.go').click(); await wait(700); const B = $('#a2hsBox').getBoundingClientRect(); a.push(B.top >= -2 && B.top < innerHeight / 2);
+      } finally { if (ua0) Object.defineProperty(navigator, 'userAgent', ua0); else delete navigator.userAgent; kept = kept0; tidy(); await wait(300); a2hsText(); }
+      // 次は、となりの町
+      localStorage.removeItem('sanpo-next-off'); if (location.hash !== '#14204') { go('14204'); await wait(3000); }
+      Next.sig = '?'; Next.update(); await wait(500);
+      const c = $('#nextCard'), rows = () => [...document.querySelectorAll('#nextList .nx')].filter(b => b.getClientRects().length), n = $('#nextList').children.length;
+      a.push(!c.hidden && c.classList.contains('fold'), rows().length, c.getBoundingClientRect().height < 70, rows()[0].textContent.startsWith('次は'), n < 2 || $('#nextMore').textContent === `ほか ${n - 1}`);
+      if (n > 1) { $('#nextMore').click(); await wait(200); a.push(rows().length === n, $('#nextMore').textContent, c.querySelector('.hd>span').getClientRects().length > 0); $('#nextMore').click(); await wait(200); a.push(rows().length); }
+      else a.push(true, 'たたむ', true, 1);
+      // a PC: a soft white behind the counts
+      const bf = getComputedStyle($('#stats'), '::before');
+      a.push(sp ? true : bf.content !== 'none' && bf.backgroundImage.startsWith('radial-gradient') && bf.pointerEvents === 'none');
+      return a; }""")
+    want = [True, True, True, ('撮る・' if phone else '') + '写真を選ぶ・寄ったところ・…', 1, 'false', 'Instagram・X のリンク・ほかのアプリの道のり（GPX）', True, 'true', True,
+            'ホーム画面に置くと、記録が消えなくなります。', '置きかた ›', True, True, True, 'ホーム画面に置く（3つ）', 3, True, True,
+            True, 1, True, True, True, True, 'たたむ', True, 1, True]
+    check(f'{tag}: 軽く・解決から・静かに — ＋ says the place once, its tools in one row (… opens the links and GPX); 記録のありか starts with the way; 次は、となりの町 is one line (ほか opens, たたむ folds); a PC\'s counts stay clear', r == want, r)
     # v2.33.0 使い方: the top of 設定; the things to try, coloured in from the records, one つぎは、これ; a row closes it and points at its
     # button (a ring and a word that never take the touch, gone at the next touch); こまったとき; Esc closes; once, from the second day, as a card
     r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [], sp = document.body.classList.contains('sp');
@@ -466,7 +510,7 @@ async def app(b, phone, base):
     await m.evaluate("() => document.querySelector('#fWhereBox .shpaste').click()"); await m.wait_for_timeout(1800)
     await m.click('#fSave'); await m.wait_for_timeout(1500)
     r2 = await m.evaluate("() => [$('#sheet').classList.contains('writing'), $('#wsheet').classList.contains('open'), [...Store.notes.values()].some(n => n.t === '喫茶ひなた' && n.d === today() && placeName(n.k) === '小町二丁目' && n.s), !!document.querySelector('#wBody .shop')]")
-    check(f'{tag}: ＋ on a day\'s page: いつ is the day, 写真をまとめて; 寄ったところ → のこす → back on the day with it', r0 == [True, True] and r[0] and r[1] == '今日' and [re.sub(r' \d+$', '', x) for x in r[2]] == ['写真をまとめて', '寄ったところ', '写真のリンク', '道のり'] and r2 == [False, True, True, True], [r0, r, r2])
+    check(f'{tag}: ＋ on a day\'s page: いつ is the day, 写真をまとめて; 寄ったところ → のこす → back on the day with it', r0 == [True, True] and r[0] and r[1] == '今日' and [re.sub(r' \d+$', '', x) for x in r[2]] == ['写真をまとめて', '寄ったところ', '…'] and r2 == [False, True, True, True], [r0, r, r2])
     await m.evaluate("() => closePanel('wsheet', true)"); await m.wait_for_timeout(300)
     # ⌂ (v2.14.0): back to the Japan map from the map's own buttons; the top row only shows, 設定 is its one framed button
     await m.evaluate("() => ['ig', 'modal', 'sheet', 'wsheet', 'drawer'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true))")
