@@ -167,7 +167,8 @@ async function goHere(withMemo) {
   try {
     const r = await locate();
     started();
-    toast('いまの場所：' + D.muni[r.mc].n + ' ' + (r.key[0] === 't' ? r.name : ''));
+    if (!withMemo) toast('いまの場所：' + D.muni[r.mc].n + ' ' + (r.key[0] === 't' ? r.name : ''));
+    else if ($('#toast').textContent.startsWith('現在地を確認')) $('#toast').classList.remove('show');   // v2.34.0: ＋ — どこ on the page says it
     if (withMemo) { quickNext = r.loc; jumpTo(r.key); }
     else {
       origin = null;
@@ -512,7 +513,7 @@ function whereText() {
   const cnt = `メモ ${Store.notes.size} 件・散歩 ${walkDays().length} 日`;
   $('#mWhere').textContent = FB.user ? `記録はこの端末と、Googleアカウントのクラウドに保存されています（${cnt}）。スマホとPCで自動で同じになります。元の写真は、クラウドに送らず、この端末の中に置いています。`
     : FB.enabled() ? `記録は今、このブラウザの中だけに保存されています（${cnt}）。「Googleでログイン」をすると、クラウドにも保存されて、スマホとPCで同じになります（元の写真は、ログインしてもこの端末の中です）。`
-    : `記録はこのブラウザの中に保存されています（${cnt}）。ブラウザのデータを消すと記録も消えるので、時々「バックアップする」を押してください。スマホ→PCへ移すときも、バックアップ→「バックアップから戻す」でOKです。`;
+    : `記録はこのブラウザの中にあります（${cnt}）。ブラウザのデータを消すと消えるので、ときどき「バックアップする」を。スマホから PC へ移すときも、バックアップ →「バックアップから戻す」で。`;
 }
 /* v2.25.0 記録を守る. Safari on an iPhone deletes a site's records after 7 days without a visit; an app put on the
    home screen keeps its own (and is not deleted). So: ask the phone to keep the records (persist — no dialog in Safari
@@ -561,13 +562,13 @@ function safeText() {
   const e = env(), m = $('#mSafe'); m.textContent = ''; m.classList.remove('warn');
   if (keepSafe()) { m.hidden = false; m.appendChild(el2('b', '', '✓ この端末の記録は、守られています')); if (e.standalone) m.appendChild(document.createTextNode('（ホーム画面から開いています）')); return; }
   if (!e.phone) { m.hidden = true; return; }
-  m.hidden = false; m.classList.add('warn');
-  m.appendChild(el2('b', '', 'まだ守られていません。'));
-  m.appendChild(document.createTextNode(e.ios ? 'ブラウザのままだと、7日開かない間に記録が消えることがあります（iPhone のきまり）。' : 'ブラウザのデータを消すと、記録も消えます。'));
+  m.hidden = false; m.classList.add('warn');   // v2.34.0: the way first — why, small, under it
+  m.appendChild(el2('b', '', e.ios ? 'ホーム画面に置くと、記録が消えなくなります。' : 'ホーム画面に置くと、記録が消えにくくなります。'));
   m.appendChild(document.createElement('br'));
-  const go = el2('button', 'go', 'ホーム画面に置く ›'); go.type = 'button';
+  const go = el2('button', 'go', '置きかた ›'); go.type = 'button';
   go.onclick = () => { const a = $('#a2hsBox'); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); };
   m.appendChild(go);
+  m.appendChild(el2('span', 'sm', 'いまはブラウザの中にあります。' + (e.ios ? 'ブラウザのままだと、7日開かない間に消えることがあります（iPhone のきまり）。' : 'ブラウザのデータを消すと、記録も消えます。')));
 }
 function a2hsText() {
   const e = env();
@@ -577,7 +578,7 @@ function a2hsText() {
   const add = e.ios && /CriOS/.test(e.ua) ? 'アドレスバー右の共有ボタン（□に↑）→「ホーム画面に追加」→「追加」'
     : e.ios ? '共有ボタン（□に↑。見当たらなければ「…」の中）→「ホーム画面に追加」→「追加」'
     : '右上の︙ →「ホーム画面に追加」（または「アプリをインストール」）';
-  $('#a2hs').textContent = 'アイコンから、アプリのように全画面で開けます。' + (e.ios ? 'ホーム画面から開けば、7日たっても記録は消えません。' : '');
+  $('#a2hs').textContent = ''; $('#a2hs').hidden = true;   // v2.34.0: said once, at the top of 記録のありか
   const steps = [];
   if (e.ios) {   // an iPhone keeps the home-screen app's records apart from the browser's: bring them over
     if (FB.enabled()) steps.push(FB.user ? 'Googleでログインしています（記録はクラウドにもあります）' : '下の「Googleでログイン」で、記録をクラウドにも置く');
@@ -586,7 +587,9 @@ function a2hsText() {
   steps.push(add);
   if (e.ios) steps.push(FB.enabled() ? 'ホーム画面のアイコンから開いて、もう一度「Googleでログイン」。記録がそのまま出ます' : 'ホーム画面のアイコンから開いて、「バックアップから戻す」');
   const ol = $('#a2hsSteps'); ol.textContent = ''; steps.forEach(t => ol.appendChild(el2('li', '', t)));
+  $('#a2hsBox .rule').textContent = steps.length > 1 ? `ホーム画面に置く（${steps.length}つ）` : 'ホーム画面に置く';
   $('#a2hsNote').textContent = e.ios ? 'ホーム画面版は、記録の置き場所がブラウザと別です。写真もそのまま移すときは、「バックアップする（写真もいっしょに）」→ ホーム画面版で「バックアップから戻す」。' : '';
+  $('#a2hsFold').hidden = !e.ios;   // folded: only for moving the photos too
 }
 function home() { ['ig', 'join', 'geo', 'modal', 'sheet', 'wsheet', 'drawer'].forEach(id => { if ($('#' + id).classList.contains('open')) closePanel(id, true); }); origin = null; go(''); }
 $('#bHome').onclick = home; $('#brand').onclick = home;
@@ -1068,7 +1071,7 @@ const Guide = {
         ok: ns.length > 0, go: () => this.point('#fab', 'ここを押すと、書けます') },
       { id: 'sanpo', first: 1, on: sp, t: 'さんぽを、記録する', d: '下の「さんぽ」を押して歩くと、通った道が線で のこります。',
         ok: ws.some(w => w.trk) || !!Rec.st, go: () => this.point('#recBtn', 'ここを押すと、さんぽ がはじまります') },
-      { id: 'shashin', t: '写真を、付ける', d: (sp ? '＋ の「撮る」「写真を選ぶ」。' : '＋ の「写真を選ぶ」。') + 'Instagram・X は、リンクで。',
+      { id: 'shashin', t: '写真を、付ける', d: (sp ? '＋ の「撮る」「写真を選ぶ」。' : '＋ の「写真を選ぶ」。') + 'Instagram・X は「…」から、リンクで。',
         ok: ns.some(pic), go: () => this.writer(sp ? '#fCam' : '#fPick', sp ? 'ここで、すぐカメラ' : 'ここで、写真を選べます') },
       { id: 'yotta', t: '寄ったところを、付ける', d: '＋ の「寄ったところ」で、近くのお店や駅を押すだけ。',
         ok: ns.some(n => n.s), go: () => this.writer('#fShopT', 'ここで、近くのお店や駅が並びます') },
