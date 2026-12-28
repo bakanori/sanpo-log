@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=3d395732e8">
+<link rel="stylesheet" href="css/app.css?v=7b5e6d04bd">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -75,7 +75,7 @@
 <button type="button" id="okPill" hidden>おかえりなさい。今日をふりかえる ›</button>
 <div id="keepPill" role="status" hidden><p id="keepTxt"></p><div class="acts"><button type="button" class="btn" id="keepGo">やり方を見る</button><button type="button" class="btn ghost" id="keepLater">あとで</button></div></div>
 <div id="monPill" role="status" hidden><p id="monTxt"></p><div class="acts"><button type="button" class="btn" id="monGo">町を見る</button><button type="button" class="btn ghost" id="monLater">とじる</button></div></div>
-<div id="nextCard" hidden><div class="hd"><span>次は、となりの まだの町</span><button type="button" id="nextX" aria-label="閉じる">×</button></div><div id="nextList"></div></div>
+<div id="nextCard" class="fold" hidden><div class="hd"><span>次は、となりの まだの町</span><button type="button" id="nextMore" aria-expanded="false"></button><button type="button" id="nextX" aria-label="閉じる">×</button></div><div id="nextList"></div></div>
 <div id="guidePill" role="status" hidden><p id="guideTxt"></p><div class="acts"><button type="button" class="btn" id="guideGo">見てみる</button><button type="button" class="btn ghost" id="guideLater">あとで</button></div></div>
 <div id="gRing" hidden></div><div id="gTip" role="status" hidden></div>
 <div id="bkPill" role="status" hidden><p id="bkTxt"></p><div class="acts"><button type="button" class="btn" id="bkGo">バックアップする</button><button type="button" class="btn ghost" id="bkLater">あとで</button></div></div>
@@ -101,7 +101,7 @@
     <button type="button" id="fOpen" class="wbar"><i>＋</i><span>ここに、ひとこと</span></button>
     <button type="button" id="fFold" aria-label="たたんで、メモを読む"><svg viewBox="0 0 16 8" aria-hidden="true"><path d="M2 1.5 8 6.5l6-5"/></svg></button>
     <div class="compose"><textarea id="fText" rows="2" placeholder="ひとこと（#タグも書けます）"></textarea><button class="btn" id="fSave" type="submit">のこす</button></div>
-    <div class="ftools" id="fTools"><button type="button" class="tl cam sp-only" id="fCam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg><span>撮る</span></button><button type="button" class="tl" id="fPick">写真を選ぶ</button><button type="button" class="tl sp-only" id="fWhen" aria-label="日付と時刻を選ぶ">日付：今日</button><button type="button" class="tl where" id="fWhere" aria-expanded="false"></button><button type="button" class="tl cm" id="fBulkT">写真をまとめて</button><button type="button" class="tl cm" id="fShopT">寄ったところ</button><button type="button" class="tl cm" id="fLinkT" aria-expanded="false">写真のリンク</button><button type="button" class="tl cm" id="fGpxT">道のり</button></div>
+    <div class="ftools" id="fTools"><button type="button" class="tl cam sp-only" id="fCam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg><span>撮る</span></button><button type="button" class="tl" id="fPick">写真を選ぶ</button><button type="button" class="tl sp-only" id="fWhen" aria-label="日付と時刻を選ぶ">日付：今日</button><button type="button" class="tl where" id="fWhere" aria-expanded="false"></button><button type="button" class="tl cm" id="fBulkT">写真をまとめて</button><button type="button" class="tl cm" id="fShopT">寄ったところ</button><button type="button" class="tl cm" id="fMore" aria-expanded="false" aria-label="ほかに（Instagram・X のリンク、ほかのアプリの道のり）">…</button><i class="fbr" aria-hidden="true"></i><button type="button" class="tl cm mo" id="fLinkT" aria-expanded="false">Instagram・X のリンク</button><button type="button" class="tl cm mo" id="fGpxT">ほかのアプリの道のり（GPX）</button></div>
     <div id="fPhotoBox"><span class="lab">写真のリンク</span><div class="pbtns"><button type="button" class="pgo" id="fIgPaste">Instagram・X のリンクを貼る</button></div><div class="shin" id="fIgIn" hidden><input type="text" placeholder="ここに貼り付け（長押し →「ペースト」）" autocomplete="off"></div><p class="phint">Instagram は、投稿の「…」→「リンクをコピー」してから押してください。<button type="button" id="fIgOpen">Instagramを開く ↗</button></p></div>
     <div id="fWhereBox"><div class="scope" id="fScope"></div><p class="chint">ほかの町にするときは、地図で町を押してください</p><button type="button" class="loc sp-only" id="fLoc">いまの位置も付ける</button></div>
     <div class="row when" id="fWhenRow"><input type="date" id="fDate" required aria-label="日付"><input type="time" id="fTime" aria-label="時刻（空なら今の時刻）" title="空のままなら、今の時刻"><span class="kbd pc-only">⌘/CTRL + ENTER</span></div>
@@ -186,7 +186,7 @@
     <section class="mbox" id="mGuide"><h4>使い方</h4><button type="button" class="gEntry" id="gOpen"><span class="t"><b>このアプリで、できること</b><span id="gEntrySub"></span><span class="gDots" id="gEntryDots"></span></span><span class="go" aria-hidden="true">›</span></button></section>
     <section class="mbox"><h4>記録のありか</h4>
     <p id="mSafe" hidden></p>
-    <div id="a2hsBox" hidden><div class="rule">ホーム画面に置く（アプリのように使う）</div><p id="a2hs"></p><ol class="steps" id="a2hsSteps"></ol><p class="anote" id="a2hsNote"></p></div>
+    <div id="a2hsBox" hidden><div class="rule">ホーム画面に置く（アプリのように使う）</div><p id="a2hs"></p><ol class="steps" id="a2hsSteps"></ol><details class="anote" id="a2hsFold"><summary>写真も そのまま移すとき</summary><p id="a2hsNote"></p></details></div>
     <p id="mWhere"></p>
     <div id="fbBox" hidden>
       <div class="rule">Googleでログインして同期</div>
@@ -260,15 +260,15 @@
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.33.0', VERSION_DATE = '2026.12.27';
+const VERSION = '2.34.0', VERSION_DATE = '2026.12.28';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
 <script src="js/parts.js?v=8146b49c8f"></script>
 <script src="js/records.js?v=e82ebcb2d4"></script>
 <script src="js/sync.js?v=34546cbdf1"></script>
-<script src="js/map.js?v=4d7fa3e079"></script>
-<script src="js/memo.js?v=e861ccf9c3"></script>
-<script src="js/screens.js?v=0a2baacfd5"></script>
+<script src="js/map.js?v=c4e90486c9"></script>
+<script src="js/memo.js?v=83db804ca7"></script>
+<script src="js/screens.js?v=8368fa9f31"></script>
 <script src="js/start.js?v=1ef48289d0"></script>
 </body>
 </html>
