@@ -169,8 +169,9 @@ function paintPick() {   // 写真を選ぶ is on once photos are in; 写真の�
   const b = $('#fPick'), l = $('#fLinkT'); if (!b || !l) return;
   const n = typeof formThumbs === 'undefined' ? 0 : formThumbs.length, nl = parseLinks($('#fLinks').value).length;
   b.classList.toggle('on', n > 0);
-  l.textContent = '写真のリンク' + (nl ? ' ' + nl : ''); l.classList.toggle('on', nl > 0);
+  l.textContent = 'Instagram・X のリンク' + (nl ? ' ' + nl : ''); l.classList.toggle('on', nl > 0);
   l.setAttribute('aria-expanded', $('#fPhotoBox').classList.contains('open') ? 'true' : 'false');
+  if (nl || $('#fPhotoBox').classList.contains('open')) moreTools(true);   // links in, or their box open: keep them in sight
   if (typeof paintSave === 'function') paintSave();
 }
 
@@ -654,15 +655,21 @@ function paintWbar() {
   b.querySelector('span').textContent = t ? '書きかけ：' + t : (W < 720 ? 'ここに、ひとこと' : 'ここに、ひとこと（新しいメモ）');
 }
 function unfoldForm() { composeOn(composeFrom || 'place'); }
+/* v2.34.0 「…」: the tools used now and then — Instagram・X のリンク, ほかのアプリの道のり（GPX） — wait under it,
+   so the row is one line on a phone: 撮る・写真を選ぶ・寄ったところ・… (from a day: 写真をまとめて・寄ったところ・…) */
+function moreTools(on) {
+  const t = $('#fTools'), b = $('#fMore'); if (!t || !b) return;
+  t.classList.toggle('more', on); b.setAttribute('aria-expanded', on ? 'true' : 'false');
+}
 /* ＋ (v2.18.0): one way in. The place's sheet turns into the writing page — いつ・どこ on top, then ひとこと,
-   写真・寄ったところ・写真のリンク・道のり. From a day: いつ is that day, and 写真 is 写真をまとめて. */
+   写真・寄ったところ・…（Instagram・X のリンク・ほかのアプリの道のり）. From a day: いつ is that day, and 写真 is 写真をまとめて. */
 let composeNext = null, composeFrom = null, composeDay = null;
 function composeOn(from, d, fresh) {
   composeFrom = from || 'place'; composeDay = d || null;
   const f = $('#sForm');
   $('#sheet').classList.add('writing'); document.body.classList.add('composing'); document.body.classList.toggle('composing-day', !!d);
   f.classList.remove('collapsed', 'canfold');
-  if (fresh) { $('#fWhereBox').classList.remove('open'); $('#fPhotoBox').classList.remove('open'); f.classList.add('opening'); setTimeout(() => f.classList.remove('opening'), 300); }
+  if (fresh) { $('#fWhereBox').classList.remove('open'); $('#fPhotoBox').classList.remove('open'); moreTools(false); f.classList.add('opening'); setTimeout(() => f.classList.remove('opening'), 300); }
   if (d) { $('#fDate').value = d; if (fresh) $('#fTime').value = ''; } else if (fresh) { $('#fDate').value = today(); $('#fTime').value = ''; }   // a new one starts from today
   if (fresh) $('#fWhenRow').classList.remove('open');
   paintWhen(); paintWhere(); paintPick();
@@ -692,6 +699,7 @@ $('#fShopT').onclick = () => {
   $('#fWhereBox').classList.add('open', 'shoponly'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); fShop.near(); setTimeout(() => fShop.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };   // 寄ったところ: only that (the town is under どこ 変える)
 $('#fLinkT').onclick = () => { $('#fPhotoBox').classList.add('open'); $('#fWhereBox').classList.remove('open'); paintWhere(); paintPick(); $('#fIgPaste').click(); };
 $('#fGpxT').onclick = () => pickGPX();
+$('#fMore').onclick = () => { const on = !$('#fTools').classList.contains('more'); if (!on) { $('#fPhotoBox').classList.remove('open'); paintPick(); } moreTools(on); };
 $('#fBulkT').onclick = () => { const d = composeDay || today(); pickBulk(() => openWalk(d)); };
 function foldForm() { if (!hasMemosHere()) return; $('#sForm').classList.add('collapsed'); paintWbar(); document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
 $('#fOpen').onclick = unfoldForm;
