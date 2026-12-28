@@ -374,13 +374,23 @@ const Next = {
     const box = $('#nextList'); box.textContent = '';
     list.forEach(x => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'nx';
+      const lb = document.createElement('i'); lb.className = 'lb'; lb.textContent = '次は';   // shown on the folded line only
       const n = document.createElement('b'); n.textContent = x.n;
       const m = document.createElement('span'); m.textContent = (x.m == null ? '' : (x.m < 1000 ? Math.max(10, Math.round(x.m / 10) * 10) + 'm' : (x.m / 1000).toFixed(1) + 'km') + ' ') + '›';
-      b.append(n, m);
+      b.append(lb, n, m);
       b.onclick = () => { if (!townData) return; const i = townData.towns.findIndex(t => t.k === x.k); if (i >= 0) selectTown(i, true); };
       box.appendChild(b);
     });
+    this.fold(true, list.length);
     card.hidden = !list.length;
+  },
+  fold(on, n) {   // v2.34.0: one line — the nearest, 「ほか 2」 opens the three (たたむ folds them again)
+    const card = $('#nextCard'), b = $('#nextMore');
+    if (n == null) n = $('#nextList').children.length;
+    card.classList.toggle('fold', on); card.classList.toggle('solo', n < 2);
+    b.hidden = n < 2; b.textContent = ''; const sp = document.createElement('span'); sp.textContent = on ? `ほか ${n - 1}` : 'たたむ'; b.appendChild(sp);
+    b.setAttribute('aria-expanded', on ? 'false' : 'true'); b.setAttribute('aria-label', on ? `ほかの ${n - 1}つ も見る` : 'たたむ');
+    if (typeof toastSpot === 'function' && $('#toast').classList.contains('show')) toastSpot();
   },
   // once per city: when the towns would be under the card, the map slides up a little (no zoom)
   reveal(list, card) {
@@ -403,6 +413,7 @@ const Next = {
   }
 };
 $('#nextX').onclick = () => Next.close();
+$('#nextMore').onclick = () => Next.fold(!$('#nextCard').classList.contains('fold'));
 
 /* ---------- labels (placed when the view settles) ---------- */
 function drawLabels() {
