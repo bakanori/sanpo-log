@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=7b5e6d04bd">
+<link rel="stylesheet" href="css/app.css?v=60a8e7101f">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -70,6 +70,7 @@
   <button class="pill" id="bData">設定</button>
 </div>
 <div id="toast"></div>
+<div id="msCard" role="status" aria-live="polite" hidden><span class="lb"><i></i>節目</span><button type="button" class="x" aria-label="閉じる">×</button><div class="msb"></div></div>
 <div id="editBar" hidden><span>なおしています</span><button type="button" class="btn ghost" id="ebCancel">キャンセル</button><button type="button" class="btn" id="ebSave">保存</button></div>
 <div id="first"><button type="button" id="firstGo">いまいる町を、ぬる</button><button type="button" id="firstMap">地図から、えらぶ</button><button type="button" id="firstKeep" hidden>ブラウザで使っていた記録を、ここに移す ›</button></div>
 <button type="button" id="okPill" hidden>おかえりなさい。今日をふりかえる ›</button>
@@ -120,6 +121,7 @@
     <div class="eyebrow" id="wEyebrow"></div>
     <div class="big" id="wTitle"></div>
     <div class="sstat" id="wStat"></div>
+    <div class="msLine" id="wMiles" hidden></div>
     <div class="tg" id="wTags"></div>
   </div>
   <div class="pbody" id="wBody"></div>
@@ -260,15 +262,15 @@
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.34.0', VERSION_DATE = '2026.12.28';
+const VERSION = '2.35.0', VERSION_DATE = '2026.12.29';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
 <script src="js/parts.js?v=8146b49c8f"></script>
-<script src="js/records.js?v=e82ebcb2d4"></script>
+<script src="js/records.js?v=b24902544a"></script>
 <script src="js/sync.js?v=34546cbdf1"></script>
-<script src="js/map.js?v=c4e90486c9"></script>
-<script src="js/memo.js?v=83db804ca7"></script>
-<script src="js/screens.js?v=8368fa9f31"></script>
-<script src="js/start.js?v=1ef48289d0"></script>
+<script src="js/map.js?v=3aa5085952"></script>
+<script src="js/memo.js?v=d73970b991"></script>
+<script src="js/screens.js?v=eb59f643b7"></script>
+<script src="js/start.js?v=4f89e7ca11"></script>
 </body>
 </html>
