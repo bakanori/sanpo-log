@@ -1137,3 +1137,25 @@ body.sp:has(#hlbar.on) #guidePill{bottom:calc(236px + var(--safe-b))}
 /* v2.34.0 PC: behind the counts, a soft white — town names don't run into the numbers */
 body:not(.sp) #stats{position:relative}
 body:not(.sp) #stats:before{content:'';position:absolute;left:-70px;right:-40px;top:-40px;bottom:-28px;background:radial-gradient(ellipse 60% 62% at 62% 42%,rgba(255,255,255,.96) 62%,rgba(255,255,255,0) 100%);z-index:-1;pointer-events:none}
+/* v2.35.0 節目のごほうび: one card, the orange dot and the number — no confetti */
+#msCard{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.96);opacity:0;width:min(312px,84vw);background:#fff;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08);padding:20px 22px 22px;z-index:60;transition:opacity .22s cubic-bezier(.2,.8,.2,1),transform .22s cubic-bezier(.2,.8,.2,1)}
+#msCard.in{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#msCard[hidden]{display:none}
+#msCard .lb{font:12px/1 var(--mono);letter-spacing:.2em;color:var(--mute);display:flex;align-items:center;gap:8px}
+#msCard .lb i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+#msCard .x{position:absolute;right:6px;top:4px;width:44px;height:44px;border:0;background:none;font-size:18px;color:var(--mute);cursor:pointer}
+#msCard .big{font:300 66px/1 var(--mono);letter-spacing:-.01em;margin:18px 0 4px;color:var(--ink)}
+#msCard h3{font-size:18px;font-weight:700;letter-spacing:.05em;margin:6px 0 0;line-height:1.5}
+#msCard h3.lt{font-weight:300;font-size:25px;line-height:1.45;letter-spacing:.04em;margin-top:16px}
+#msCard .ct{font:300 15px/1 var(--mono);color:var(--ink);margin-top:12px;letter-spacing:.04em}
+#msCard p{font-size:12px;color:#5f5f59;margin:12px 0 0;line-height:1.65}
+#msCard p b{color:var(--ink);font-weight:700}
+.msLine{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.msLine[hidden]{display:none}
+.msLine span{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--accent-ink);background:rgba(255,79,0,.07);border-radius:999px;padding:5px 11px;letter-spacing:.03em}
+.msLine span i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block}
+@media (prefers-reduced-motion:reduce){#msCard{transition:none}}
+/* v2.35.0 ＋ stays seen on a whole orange 市・区: a white rim */
+#fab{box-shadow:0 0 0 3px #fff,0 10px 26px rgba(255,79,0,.35)}
+/* v2.35.0 on a phone the dot is a light (loading, さんぽ中), not a button: 日本 is the ⌂ below */
+body.sp .brand{pointer-events:none}
