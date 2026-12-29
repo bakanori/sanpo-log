@@ -372,9 +372,10 @@ const Next = {
     }
     for (const [id, d] of [['#nextFill', fill], ['#nextEdge', edge]]) d ? $(id).setAttribute('d', d) : $(id).removeAttribute('d');
     const box = $('#nextList'); box.textContent = '';
+    const left = townData ? townData.towns.filter(t => !isV(t.k)).length : 0;
     list.forEach(x => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'nx';
-      const lb = document.createElement('i'); lb.className = 'lb'; lb.textContent = '次は';   // shown on the folded line only
+      const lb = document.createElement('i'); lb.className = 'lb'; lb.textContent = left > 0 && left <= 5 ? `のこり ${left}` : '次は';   // shown on the folded line only; のこり N near the end of a 市・区 (v2.35.0)
       const n = document.createElement('b'); n.textContent = x.n;
       const m = document.createElement('span'); m.textContent = (x.m == null ? '' : (x.m < 1000 ? Math.max(10, Math.round(x.m / 10) * 10) + 'm' : (x.m / 1000).toFixed(1) + 'km') + ' ') + '›';
       b.append(lb, n, m);
@@ -413,7 +414,7 @@ const Next = {
   }
 };
 $('#nextX').onclick = () => Next.close();
-$('#nextMore').onclick = () => Next.fold(!$('#nextCard').classList.contains('fold'));
+$('#nextMore').onclick = () => { const c = $('#nextCard'), h0 = c.offsetHeight; Next.fold(!c.classList.contains('fold')); growFrom(c, h0); };   // v2.35.0: opens in 0.22 s (memo.js growFrom)
 
 /* ---------- labels (placed when the view settles) ---------- */
 function drawLabels() {
