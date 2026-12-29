@@ -11,7 +11,11 @@ addEventListener('keydown', e => {
   else if (IG.on()) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); IG.step(e.key === 'ArrowLeft' ? -1 : 1); } }
   else if (e.key === '/' ) { e.preventDefault(); openDrawer('list'); setTimeout(() => $('#dFilter').focus(), 50); }
 });
-const setSP = () => document.body.classList.toggle('sp', W < 720 || H < 520);
+const setSP = () => {   // v2.35.0: on a phone the dot at the top left is a light (loading, さんぽ中), not a button — 日本 is the ⌂ below
+  const sp = document.body.classList.toggle('sp', W < 720 || H < 520), b = document.getElementById('brand');
+  if (b) { b.tabIndex = sp ? -1 : 0; if (sp) b.setAttribute('aria-hidden', 'true'); else b.removeAttribute('aria-hidden'); }
+  return sp;
+};
 addEventListener('resize', () => { W = innerWidth; H = innerHeight; setSP(); if (D.japanFeats) counters(); else logBadge(); applyView(); settle(); });
 // iPhone: after the keyboard closes the page can stay shifted; put it back
 addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) window.scrollTo(0, 0); }, 80));
@@ -27,7 +31,7 @@ function changed() {
   clearTimeout(chT);
   chT = setTimeout(() => {
     if (!D.japanFeats) return;
-    paint(); refreshMemoBtn(); intro(); refreshPanels(); drawRoute();
+    paint(); refreshMemoBtn(); intro(); refreshPanels(); drawRoute(); Miles.check();
     if (!anim) drawLabels();
   }, 30);
 }
@@ -101,7 +105,7 @@ let pendingAdd = '';
     const ok = D.japanFeats.find(f => f.c === '47').bb;
     JAPAN_BB = [Math.min(PX(129.3), ok[0] - 10), PY(45.55), Math.max(PX(145.85), ok[2]), Math.max(PY(31.0), ok[3] + 10)];
     renderPrefs(); drawMe();
-    Store.init();
+    Store.init(); Miles.check(true);   // 節目: what was already reached before v2.35.0 says nothing
     Sync.load(); Sync.paint();
     try { if (FB.enabled() && (localStorage.getItem('sanpo-fb') || GR.pending())) FB.load().catch(() => {}); } catch (e) {}
     Object.assign(V, fitView(JAPAN_BB)); V.s *= 1.6; applyView();
