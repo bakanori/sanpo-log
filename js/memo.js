@@ -699,7 +699,10 @@ $('#fShopT').onclick = () => {
   $('#fWhereBox').classList.add('open', 'shoponly'); $('#fPhotoBox').classList.remove('open'); paintWhere(); paintPick(); fShop.near(); setTimeout(() => fShop.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); };   // 寄ったところ: only that (the town is under どこ 変える)
 $('#fLinkT').onclick = () => { $('#fPhotoBox').classList.add('open'); $('#fWhereBox').classList.remove('open'); paintWhere(); paintPick(); $('#fIgPaste').click(); };
 $('#fGpxT').onclick = () => pickGPX();
-$('#fMore').onclick = () => { const on = !$('#fTools').classList.contains('more'); if (!on) { $('#fPhotoBox').classList.remove('open'); paintPick(); } moreTools(on); };
+$('#fMore').onclick = () => {
+  const on = !$('#fTools').classList.contains('more'); if (!on) { $('#fPhotoBox').classList.remove('open'); paintPick(); } moreTools(on);
+  if (on && !matchMedia('(prefers-reduced-motion: reduce)').matches) [$('#fLinkT'), $('#fGpxT')].forEach((b, i) => b.animate && b.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, delay: i * 40, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));   // v2.35.0
+};
 $('#fBulkT').onclick = () => { const d = composeDay || today(); pickBulk(() => openWalk(d)); };
 function foldForm() { if (!hasMemosHere()) return; $('#sForm').classList.add('collapsed'); paintWbar(); document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
 $('#fOpen').onclick = unfoldForm;
