@@ -19,6 +19,7 @@ const okKey = k => /^(p\d{2}|m\d{5}|t\d{5}_[0-9a-z.]+)$/.test(k);
 const normTag = s => String(s || '').normalize('NFKC').replace(/^[#＃]+/, '').replace(/\s+/g, '').toLowerCase().slice(0, 24);
 const hashtags = s => [...String(s || '').normalize('NFKC').matchAll(/#([^\s#、。，,．.!！?？「」（）()\[\]]+)/g)].map(m => normTag(m[1])).filter(Boolean);
 const uniq = a => [...new Set(a.filter(Boolean))];
+let msPoke = null;   // v2.35.0: the places a hand on this device just marked (節目 speak only for those)
 function cleanPlace(r) {
   const o = { n: String(r.n || ''), l: String(r.l || ''), v: !!r.v, u: +r.u || 0 };
   if (Array.isArray(r.ll) && r.ll.length === 2 && r.ll.every(v => Number.isFinite(+v))) o.ll = r.ll.map(Number);
@@ -111,10 +112,10 @@ const Store = {
     const pl = { v: false, u: 0, ...(cur || {}), n: info.n, l: info.l, ll: info.ll.map(v => Math.round(v * 1e5) / 1e5) };
     this.places.set(k, pl); return pl;
   },
-  setVisited(k, v) { const pl = this.ensurePlace(k) || cleanPlace({}); this.places.set(k, { ...pl, v: !!v, u: Date.now() }); this.commit(); },
+  setVisited(k, v) { const pl = this.ensurePlace(k) || cleanPlace({}); this.places.set(k, { ...pl, v: !!v, u: Date.now() }); if (v) msPoke = { t: Date.now(), ks: [k] }; this.commit(); },
   setHome(k, on) { const pl = this.ensurePlace(k) || cleanPlace({}), o = { ...pl, u: Date.now() }; if (on) o.h = 1; else delete o.h; this.places.set(k, o); this.commit(); },
-  setVisitedMany(keys) { for (const k of keys) { const pl = this.ensurePlace(k); if (pl && !pl.v) this.places.set(k, { ...pl, v: true, u: Date.now() }); } this.commit(); },
-  putNote(n) { this.ensurePlace(n.k); this.notes.set(n.id, cleanNote({ ...n, u: Date.now() })); this.commit(); },
+  setVisitedMany(keys) { const ks = []; for (const k of keys) { const pl = this.ensurePlace(k); if (pl && !pl.v) { this.places.set(k, { ...pl, v: true, u: Date.now() }); ks.push(k); } } if (ks.length) msPoke = { t: Date.now(), ks }; this.commit(); },
+  putNote(n) { this.ensurePlace(n.k); this.notes.set(n.id, cleanNote({ ...n, u: Date.now() })); if (n.k) msPoke = { t: Date.now(), ks: [n.k] }; this.commit(); },
   delNote(id) { this.notes.delete(id); this.deleted.set('n:' + id, Date.now()); this.commit(); },
   putWalk(d, w) {
     const c = cleanWalk({ ...(this.walks.get(d) || {}), ...w, d, u: Date.now() });
