@@ -509,10 +509,12 @@ $('#dFilter').oninput = () => renderDrawer();
 $('#bList').onclick = () => openDrawer('list');
 $('#bLog').onclick = () => { if ($('#drawer').classList.contains('open')) { Pane.clear(); closePanel('drawer'); } else openDrawer(dTab || 'walks'); };
 $('#bUp').onclick = up;
+const recCnt = () => `メモ ${Store.notes.size} 件・散歩 ${walkDays().length} 日`;
 function whereText() {
-  const cnt = `メモ ${Store.notes.size} 件・散歩 ${walkDays().length} 日`;
+  const cnt = recCnt(), m = $('#mSafe'), warn = !m.hidden && m.classList.contains('warn');   // v2.35.0: "in this browser" once — at the top, with the counts
   $('#mWhere').textContent = FB.user ? `記録はこの端末と、Googleアカウントのクラウドに保存されています（${cnt}）。スマホとPCで自動で同じになります。元の写真は、クラウドに送らず、この端末の中に置いています。`
-    : FB.enabled() ? `記録は今、このブラウザの中だけに保存されています（${cnt}）。「Googleでログイン」をすると、クラウドにも保存されて、スマホとPCで同じになります（元の写真は、ログインしてもこの端末の中です）。`
+    : FB.enabled() ? (warn ? '' : `記録は今、このブラウザの中だけに保存されています（${cnt}）。`) + '「Googleでログイン」をすると、クラウドにも保存されて、スマホとPCで同じになります（元の写真は、ログインしてもこの端末の中です）。'
+    : warn ? 'スマホから PC へ移すときは、バックアップ →「バックアップから戻す」で。'
     : `記録はこのブラウザの中にあります（${cnt}）。ブラウザのデータを消すと消えるので、ときどき「バックアップする」を。スマホから PC へ移すときも、バックアップ →「バックアップから戻す」で。`;
 }
 /* v2.25.0 記録を守る. Safari on an iPhone deletes a site's records after 7 days without a visit; an app put on the
@@ -558,7 +560,8 @@ $('#firstKeep').onclick = () => { $('#bData').onclick(); setTimeout(() => $('#fb
 function keepFirst() {   // the app just put on the home screen opens empty (its records are kept apart from the browser's): show how to bring them
   const e = env(); $('#firstKeep').hidden = !(e.ios && e.standalone && FB.enabled() && !FB.user);
 }
-function safeText() {
+function safeText() { safeBox(); whereText(); }
+function safeBox() {
   const e = env(), m = $('#mSafe'); m.textContent = ''; m.classList.remove('warn');
   if (keepSafe()) { m.hidden = false; m.appendChild(el2('b', '', '✓ この端末の記録は、守られています')); if (e.standalone) m.appendChild(document.createTextNode('（ホーム画面から開いています）')); return; }
   if (!e.phone) { m.hidden = true; return; }
@@ -568,7 +571,7 @@ function safeText() {
   const go = el2('button', 'go', '置きかた ›'); go.type = 'button';
   go.onclick = () => { const a = $('#a2hsBox'); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); };
   m.appendChild(go);
-  m.appendChild(el2('span', 'sm', 'いまはブラウザの中にあります。' + (e.ios ? 'ブラウザのままだと、7日開かない間に消えることがあります（iPhone のきまり）。' : 'ブラウザのデータを消すと、記録も消えます。')));
+  m.appendChild(el2('span', 'sm', `いまはブラウザの中にあります（${recCnt()}）。` + (e.ios ? 'ブラウザのままだと、7日開かない間に消えることがあります（iPhone のきまり）。' : 'ブラウザのデータを消すと、記録も消えます。')));
 }
 function a2hsText() {
   const e = env();
@@ -617,6 +620,7 @@ function renderWalk() {
   const ti = $('#wTitle'); ti.textContent = w.title || autoTitle(d); ti.classList.toggle('auto', !w.title);
   const places = uniq(st.ns.map(n => n.k[0] === 'p' ? placeName(n.k) : placeName('m' + n.k.slice(1, 6))));
   $('#wStat').textContent = [w.km ? fmtKm(w.km) + (w.t0 && w.t1 ? ` ${w.t0}〜${w.t1}` : '') : '', places.join('・'), st.towns ? `町 ${st.towns}` : '', w.tw ? `通った町 ${w.tw.length}` : '', `メモ ${st.ns.length}`].filter(Boolean).join(' · ');
+  Miles.chips(theirDay ? '' : d, $('#wMiles'));   // v2.35.0: この日、10の町 …
   const wt = $('#wTags'); wt.innerHTML = ''; wt.appendChild(tagChips(w.tags));
   const body = $('#wBody'); body.innerHTML = '';
   if (welcomeDay === d) {   // おかえり
@@ -1330,3 +1334,83 @@ async function delNoteUndo(n) {   // けす: gone at once, with 5 seconds to tak
     Store.putNote(keep); toast('もどしました');
   }]);
 }
+
+/* v2.35.0 節目のごほうび — the 10th town (30, 50, 100 …), a first new 市・区 or 都道府県, a whole 市・区: each once, on this device.
+   A card after the town fills in, gone at the next touch or in 5 s; never during さんぽ or over おかえり (the day's page keeps them).
+   What was reached before (v2.35.0 came in, another device, a sync) is put down quietly. */
+const MS_N = [10, 30, 50, 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000];
+const Miles = {
+  KEY: 'sanpo-ms', t: 0, ht: 0, pd: null,
+  got() { try { const o = JSON.parse(localStorage.getItem(this.KEY) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } },
+  put(o) { try { localStorage.setItem(this.KEY, JSON.stringify(o)); } catch (e) {} },
+  now() {   // all that is reached now, the biggest first: a whole 市・区, a 都道府県, a 市・区, a number of towns
+    const ks = [...IX.visited], towns = ks.filter(k => k[0] === 't').length;
+    const mcs = uniq(ks.filter(k => k[0] === 't' || k[0] === 'm').map(k => k.slice(1, 6))), pcs = uniq(ks.map(k => k.slice(1, 3)));
+    const out = [];
+    for (const mc of mcs) { const ts = D.towns[mc]; if (ts && ts.length && ts.every(t => isV(t.k))) out.push({ id: 'a:' + mc, mc, n: ts.length }); }
+    pcs.forEach(pc => out.push({ id: 'p:' + pc, pc, first: pcs.length < 2, cnt: pcs.length }));
+    mcs.forEach(mc => out.push({ id: 'c:' + mc, mc, first: mcs.length < 2, cnt: mcs.length }));
+    MS_N.filter(n => towns >= n).reverse().forEach(n => out.push({ id: 'n:' + n, n }));
+    return out;
+  },
+  name(x) { return x.mc ? ((D.muni[x.mc] || {}).n || '') : x.pc ? ((D.prefInfo[x.pc] || {}).n || '') : ''; },
+  check(quiet) {
+    if (!D.japanFeats) return;
+    const poke = msPoke; msPoke = null;
+    let o = this.got(); const seed = !o; if (!o) o = {};
+    const fresh = this.now().filter(x => !o[x.id]);
+    if (!fresh.length) { if (seed) this.put(o); return; }
+    const loud = !quiet && !seed && poke && Date.now() - poke.t < 4000 ? poke : null, d = today();
+    const k = loud ? loud.ks[loud.ks.length - 1] : '';
+    const mine = x => !!loud && (x.mc ? loud.ks.some(q => q.slice(1, 6) === x.mc) : x.pc ? loud.ks.some(q => q.slice(1, 3) === x.pc) : true);
+    let show = null;
+    for (const x of fresh) {
+      const ok = mine(x) && !x.first;   // the first 市・区 and 都道府県 are あなたの1町目's
+      o[x.id] = ok ? { d, k, nm: this.name(x) } : { s: 1 };
+      if (ok && !show) show = x;
+    }
+    this.put(o);
+    if (show) { clearTimeout(this.t); this.t = setTimeout(() => this.show(show, k), 1400); }   // after the town fills in
+  },
+  show(x, k) {
+    const b = document.body.classList;
+    if (b.contains('rec') || b.contains('first') || welcomeDay || $('#modal').classList.contains('open') || $('#routeDlg').classList.contains('open')) return;   // the day's page has it
+    const c = $('#msCard'), body = c.querySelector('.msb'), nm = this.name(x); body.textContent = '';
+    const [, mo, da] = today().split('-'), cnt = n => n < 10 ? `${n}つ` : String(n), br = () => document.createElement('br');
+    if (x.id[0] === 'n') {
+      body.appendChild(el2('div', 'big', String(x.n)));
+      body.appendChild(el2('h3', '', `${x.n}の町を、歩きました。`));
+      const p = el2('p', '', `${+mo}月${+da}日` + (k && k[0] === 't' ? `、${placeName(k)}で。` : '。')), nx = MS_N.find(n => n > x.n);
+      if (nx) p.append(br(), 'つぎの節目は、', el2('b', '', String(nx)), 'の町。');
+      body.appendChild(p);
+    } else if (x.id[0] === 'a') {
+      const h = el2('h3', 'lt', ''); h.append(`${nm}を、`, br(), 'ぜんぶ歩きました。'); body.appendChild(h);
+      body.appendChild(el2('div', 'ct', `${x.n} / ${x.n} の町`));
+      body.appendChild(el2('p', '', `${x.n}の町が、ぜんぶ あなたの色に。`));
+    } else {
+      const h = el2('h3', 'lt', ''); h.append('はじめての', br(), `${nm}。`); body.appendChild(h);
+      body.appendChild(el2('p', '', (x.id[0] === 'c' ? '歩いた市や区が、' : '歩いた都道府県が、') + cnt(x.cnt) + 'になりました。'));
+    }
+    c.hidden = false; void c.offsetWidth; c.classList.add('in');
+    clearTimeout(this.ht); this.ht = setTimeout(() => this.hide(), 5000);
+    setTimeout(() => { if (this.pd || c.hidden) return; this.pd = () => this.hide(); document.addEventListener('pointerdown', this.pd, { capture: true, once: true }); }, 60);
+  },
+  hide() {
+    const c = $('#msCard'); clearTimeout(this.ht);
+    if (this.pd) { document.removeEventListener('pointerdown', this.pd, { capture: true }); this.pd = null; }
+    if (c.hidden) return;
+    c.classList.remove('in'); setTimeout(() => { if (!c.classList.contains('in')) c.hidden = true; }, 220);
+  },
+  chips(d, box) {   // この日、10の町 · はじめての 台東区 · 墨田区を、ぜんぶ
+    box.textContent = '';
+    const o = (d && this.got()) || {}, rank = { a: 0, p: 1, c: 2, n: 3 };
+    let ids = Object.keys(o).filter(id => o[id] && o[id].d === d && !o[id].s && rank[id[0]] != null).sort((a, b) => rank[a[0]] - rank[b[0]] || +b.slice(2) - +a.slice(2));
+    ids = ids.filter((id, i) => id[0] !== 'n' || ids.findIndex(x => x[0] === 'n') === i);   // of the numbers, the biggest that day
+    ids.forEach(id => {
+      const nm = o[id].nm || '', t = id[0] === 'n' ? `この日、${id.slice(2)}の町` : id[0] === 'a' ? `${nm}を、ぜんぶ` : `はじめての ${nm}`;
+      const s = document.createElement('span'); s.appendChild(document.createElement('i')); s.appendChild(document.createTextNode(t)); box.appendChild(s);
+    });
+    box.hidden = !ids.length;
+  }
+};
+$('#msCard .x').onclick = () => Miles.hide();
