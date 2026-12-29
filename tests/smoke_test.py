@@ -320,6 +320,57 @@ async def app(b, phone, base):
       await Thumbs.del(['tzoom1', 'tzoom2']);   // leave no practice photos (the backup card counts them)
       return a; }""")
     check(f'{tag}: 2本指で、写真だけ拡大 — zoom, move while big, もとの大きさに, double tap in and back, the next photo at its own size', r == [True, True, True, True, True, True, True, 2.5, 1, 1, '', True, True], r)
+    # v2.35.0 節目のごほうび: what was reached before says nothing; the next number of towns makes one card (gone at a touch); during さんぽ
+    # no card, yet the day keeps it; near the end of a 市・区 次は says のこり N, and the whole of it makes one card; the day's page keeps
+    # them (ぜんぶ first, then the biggest number). And: 記録のありか says "in this browser" once; ＋ has a white rim; on a phone the dot is
+    # a light, not a button; ほか 2 opens with a motion
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [], sp = document.body.classList.contains('sp');
+      const tidy = () => ['sheet', 'wsheet', 'drawer', 'modal', 'guide'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true));
+      tidy(); await wait(400); ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill'].forEach(s => $(s).hidden = true); $('#toast').classList.remove('show', 'act');
+      if (location.hash !== '#14204') { go('14204'); await wait(3000); }
+      const ms0 = localStorage.getItem('sanpo-ms'), places0 = new Map(Store.places), N0 = MS_N.slice(), c = $('#msCard');
+      try {
+        localStorage.removeItem('sanpo-ms'); Miles.check(true); await wait(1700);
+        a.push(c.hidden, Object.values(Miles.got()).every(v => v.s === 1));
+        const T = [...IX.visited].filter(k => k[0] === 't').length, rest = () => townData.towns.filter(t => !isV(t.k));
+        MS_N.splice(0, MS_N.length, T + 2, T + 5);
+        Store.setVisitedMany(rest().slice(0, 2).map(t => t.k)); await wait(1800);
+        a.push(!c.hidden, c.querySelector('.big').textContent === String(T + 2), c.querySelector('h3').textContent === `${T + 2}の町を、歩きました。`, c.querySelector('p').textContent.includes(`つぎの節目は、${T + 5}の町。`));
+        document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(400); a.push(c.hidden);
+        document.body.classList.add('rec');
+        Store.setVisitedMany(rest().slice(0, 3).map(t => t.k)); await wait(1800);
+        const g5 = Miles.got()['n:' + (T + 5)]; a.push(c.hidden, !!g5 && g5.d === today());
+        document.body.classList.remove('rec');
+        const r0 = rest(); Store.setVisitedMany(r0.slice(0, r0.length - 3).map(t => t.k)); await wait(1800); Miles.hide(); await wait(300);
+        localStorage.removeItem('sanpo-next-off'); Next.sig = '?'; Next.update(); await wait(600);
+        const lb = $('#nextList .nx .lb'); a.push(!$('#nextCard').hidden && !!lb && lb.textContent === 'のこり 3');
+        const nm = D.muni[townData.mc].n, n = townData.towns.length;
+        Store.setVisitedMany(rest().map(t => t.k)); await wait(1800);
+        a.push(!c.hidden, !!c.querySelector('h3.lt') && c.querySelector('h3.lt').textContent === `${nm}を、ぜんぶ歩きました。`, !!c.querySelector('.ct') && c.querySelector('.ct').textContent === `${n} / ${n} の町`);
+        $('#msCard .x').click(); await wait(400); a.push(c.hidden);
+        openWalk(today()); await wait(1200);
+        const chips = [...$('#wMiles').children].map(x => x.textContent);
+        a.push(!$('#wMiles').hidden && chips.join('|') === `${nm}を、ぜんぶ|この日、${T + 5}の町`);
+        tidy(); setHighlight(null); await wait(400);
+      } finally {
+        MS_N.splice(0, MS_N.length, ...N0); Store.places = places0; Store.commit();
+        if (ms0 == null) localStorage.removeItem('sanpo-ms'); else localStorage.setItem('sanpo-ms', ms0);
+        document.body.classList.remove('rec'); Miles.hide(); await wait(500); tidy(); if (HL) setHighlight(null); await wait(300);
+      }
+      const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
+      const ua0 = Object.getOwnPropertyDescriptor(navigator, 'userAgent'), kept0 = kept; Object.defineProperty(navigator, 'userAgent', { get: () => IOS, configurable: true }); kept = false;
+      try {
+        $('#bData').onclick(); await wait(400); a2hsText();
+        a.push($('#mSafe .sm').textContent.startsWith('いまはブラウザの中にあります（メモ '), !$('#mWhere').textContent.includes('ブラウザの中'));
+      } finally { if (ua0) Object.defineProperty(navigator, 'userAgent', ua0); else delete navigator.userAgent; kept = kept0; tidy(); await wait(300); a2hsText(); }
+      a.push(getComputedStyle($('#fab')).boxShadow.startsWith('rgb(255, 255, 255) 0px 0px 0px 3px'));
+      const br = $('#brand');
+      a.push(sp ? getComputedStyle(br).pointerEvents === 'none' && br.getAttribute('aria-hidden') === 'true' && br.tabIndex === -1 : getComputedStyle(br).pointerEvents !== 'none' && !br.hasAttribute('aria-hidden'));
+      localStorage.removeItem('sanpo-next-off'); Next.sig = '?'; Next.update(); await wait(600);
+      if (!$('#nextCard').hidden && !$('#nextMore').hidden) { $('#nextMore').click(); a.push($('#nextCard').style.transition.includes('height')); await wait(300); $('#nextMore').click(); await wait(200); }
+      else a.push('no next');
+      return a; }""")
+    check(f'{tag}: 節目 — quiet for what was there, one card for the next number (gone at a touch), none during さんぽ, のこり N, a whole 市・区, the day keeps them; 記録のありか says it once; ＋ rimmed; the dot a light on a phone; ほか opens with a motion', r == [True] * 20, r)
     # v2.34.0 軽く・解決から・静かに: ＋ says the place once (どこ), its tools are one row (the links and GPX under 「…」, named for what they do);
     # 記録のありか starts with the way (grey, why under it small, the steps, moving the photos folded); 次は、となりの町 is one line (ほか 2 opens
     # the three, たたむ folds them); on a PC the counts have a soft white behind them
