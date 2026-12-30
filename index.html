@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#efefea">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ff4f00'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=66fb5a6c42">
+<link rel="stylesheet" href="css/app.css?v=7db6441c7e">
 </head>
 <body data-level="japan">
 <div id="bar"></div>
@@ -223,17 +223,17 @@
     </div>
     </section>
     <section class="mbox" id="mBackup"><h4>バックアップ</h4>
-    <p>元の写真は、この端末の中だけにあります。バックアップしておけば、スマホをなくしたり、機種を変えたりしても、そこから元どおりに戻せます。</p>
+    <p>写真は、この端末の中だけ。バックアップしておけば、元どおりに戻せます。</p>
     <p id="mPhotos"></p>
-    <div class="rule">バックアップする</div>
     <select id="mPics" aria-label="写真をバックアップに入れるか"><option value="big">写真もいっしょに</option><option value="small">写真は小さくして</option><option value="none">写真なし（メモだけ）</option></select>
     <div class="acts"><button class="btn sp-only" id="mShare">送る（AirDrop・LINEなど）</button><button class="btn" id="mDown">バックアップする</button><button class="btn ghost" id="mCopy">コピー</button></div>
-    <div class="rule">バックアップから戻す</div>
+    <details class="mpaste" id="mRest"><summary>バックアップから戻す</summary>
     <p>バックアップのファイルを選んでください。PCではこの画面にファイルをドラッグしてもOK。今ある記録に合流します（消えません）。</p>
     <div class="acts"><label class="btn ghost" style="cursor:pointer">バックアップのファイルを選ぶ<input type="file" id="mFile" accept=".json,application/json" hidden></label></div>
     <details class="mpaste"><summary>コピーした中身を貼り付けて戻す</summary>
     <textarea id="mText" placeholder="ここに貼り付け"></textarea>
     <div class="acts"><button class="btn ghost" id="mPaste">貼り付けた内容を読む</button></div>
+    </details>
     </details>
     </section>
     <p class="ver"><span id="verTxt"></span> · <a href="https://github.com/bakanori/sanpo-log#更新履歴" target="_blank" rel="noopener">更新履歴 ↗</a></p>
@@ -262,7 +262,7 @@
 /* version: big redesign . new feature . fix — bump with every release and add a line to README「更新履歴」.
    The parts below (and css/app.css above) are named by their content: ?v= is the start of the file's sha256.
    Change a part → change its ?v= too (the tests check), so phones fetch only the parts that changed. */
-const VERSION = '2.36.0', VERSION_DATE = '2026.12.30';
+const VERSION = '2.37.0', VERSION_DATE = '2026.12.30';
 </script>
 <script src="js/base.js?v=92aa2b1b98"></script>
 <script src="js/parts.js?v=8146b49c8f"></script>
@@ -270,7 +270,7 @@ const VERSION = '2.36.0', VERSION_DATE = '2026.12.30';
 <script src="js/sync.js?v=34546cbdf1"></script>
 <script src="js/map.js?v=3aa5085952"></script>
 <script src="js/memo.js?v=d73970b991"></script>
-<script src="js/screens.js?v=2407d39f85"></script>
+<script src="js/screens.js?v=4d73c4ff2f"></script>
 <script src="js/start.js?v=4f89e7ca11"></script>
 </body>
 </html>
