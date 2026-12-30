@@ -282,6 +282,7 @@ function renderDrawer() {
     const days = walkDays();
     if (!q) {
       frag.appendChild(yearCal(days));
+      const mh = Miles.hist(); if (mh) frag.appendChild(mh);   // v2.36.0 これまでの節目
     }
     const nraw = days.filter(d => walkStat(d).raw).length;
     const seg = document.createElement('div'); seg.className = 'seg';
@@ -1340,7 +1341,7 @@ async function delNoteUndo(n) {   // けす: gone at once, with 5 seconds to tak
    What was reached before (v2.35.0 came in, another device, a sync) is put down quietly. */
 const MS_N = [10, 30, 50, 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000];
 const Miles = {
-  KEY: 'sanpo-ms', t: 0, ht: 0, pd: null,
+  KEY: 'sanpo-ms', t: 0, ht: 0, pd: null, pend: null,
   got() { try { const o = JSON.parse(localStorage.getItem(this.KEY) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } },
   put(o) { try { localStorage.setItem(this.KEY, JSON.stringify(o)); } catch (e) {} },
   now() {   // all that is reached now, the biggest first: a whole 市・区, a 都道府県, a 市・区, a number of towns
@@ -1370,11 +1371,30 @@ const Miles = {
       if (ok && !show) show = x;
     }
     this.put(o);
-    if (show) { clearTimeout(this.t); this.t = setTimeout(() => this.show(show, k), 1400); }   // after the town fills in
+    if (show) { this.pend = { x: show, k, t: Date.now(), first: true }; this.pop(show); clearTimeout(this.t); this.t = setTimeout(() => this.next(), 1400); }   // after the town fills in
+  },
+  /* v2.36.0: not over what was just touched — while a page, the writer, a sheet or 設定 is open the card waits, and comes when it closes
+     (10 minutes at most; the day's page keeps it anyway). Meanwhile the count at the top glows once. During さんぽ and over おかえり it is not shown. */
+  busy() {
+    const b = document.body.classList;
+    return ['sheet-open', 'wsheet-open', 'drawer-open', 'ig-open', 'composing'].some(c => b.contains(c)) || $('#modal').classList.contains('open') || $('#routeDlg').classList.contains('open') || $('#guide').classList.contains('open');
+  },
+  next() {
+    const p = this.pend; clearTimeout(this.t); if (!p) return;
+    const b = document.body.classList, first = p.first;
+    if (Date.now() - p.t > 600000 || b.contains('rec') || b.contains('first') || (first && welcomeDay)) { this.pend = null; return; }
+    p.first = false;
+    if (this.busy()) { this.t = setTimeout(() => this.next(), 800); return; }
+    this.pend = null;
+    if (first) this.show(p.x, p.k); else this.t = setTimeout(() => this.show(p.x, p.k), 450);   // after a wait: a breath once the page has gone
+  },
+  pop(x) {   // the count at the top that moved — 町, 市区町村 or 県 — glows once
+    const el = $({ n: '#cT', a: '#cT', c: '#cM', p: '#cP' }[x.id[0]]); if (!el) return;
+    const d = el.parentElement; setTimeout(() => { d.classList.add('pop'); setTimeout(() => d.classList.remove('pop'), 1800); }, 350);
   },
   show(x, k) {
     const b = document.body.classList;
-    if (b.contains('rec') || b.contains('first') || welcomeDay || $('#modal').classList.contains('open') || $('#routeDlg').classList.contains('open')) return;   // the day's page has it
+    if (b.contains('rec') || b.contains('first') || welcomeDay || this.busy()) return;   // the day's page has it
     const c = $('#msCard'), body = c.querySelector('.msb'), nm = this.name(x); body.textContent = '';
     const [, mo, da] = today().split('-'), cnt = n => n < 10 ? `${n}つ` : String(n), br = () => document.createElement('br');
     if (x.id[0] === 'n') {
@@ -1400,6 +1420,20 @@ const Miles = {
     if (this.pd) { document.removeEventListener('pointerdown', this.pd, { capture: true }); this.pd = null; }
     if (c.hidden) return;
     c.classList.remove('in'); setTimeout(() => { if (!c.classList.contains('in')) c.hidden = true; }, 220);
+  },
+  label(id, v) { const nm = (v && v.nm) || ''; return id[0] === 'n' ? `${id.slice(2)}の町` : id[0] === 'a' ? `${nm}を、ぜんぶ` : `はじめての ${nm}`; },
+  hist() {   // v2.36.0 これまでの節目 (ノート → 散歩): newest first; each opens its day
+    const o = this.got() || {}, rank = { a: 0, p: 1, c: 2, n: 3 };
+    const ids = Object.keys(o).filter(id => o[id] && o[id].d && !o[id].s && rank[id[0]] != null).sort((a, b) => o[b].d.localeCompare(o[a].d) || rank[a[0]] - rank[b[0]] || +b.slice(2) - +a.slice(2));
+    if (!ids.length) return null;
+    const box = el2('div', 'msHist', ''), line = el2('div', 'msLine', '');
+    box.appendChild(el2('div', 'lab', `これまでの節目　${ids.length}`));
+    ids.forEach(id => {
+      const v = o[id], [, mo, da] = v.d.split('-'), t = this.label(id, v), bt = document.createElement('button'); bt.type = 'button';
+      bt.append(document.createElement('i'), t, el2('em', '', `${+mo}.${+da}`)); bt.setAttribute('aria-label', `${t}（${+mo}月${+da}日）`);
+      bt.onclick = () => openWalk(v.d); line.appendChild(bt);
+    });
+    box.appendChild(line); return box;
   },
   chips(d, box) {   // この日、10の町 · はじめての 台東区 · 墨田区を、ぜんぶ
     box.textContent = '';
