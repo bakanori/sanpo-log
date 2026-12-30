@@ -144,7 +144,7 @@ async def app(b, phone, base):
     w = await m.evaluate("() => [$('#mBackup h4').textContent, $('#mDown').textContent]")
     check(f'{tag}: 設定 says バックアップ', w[0] == 'バックアップ', w)
     # v2.23.1: the words say what really happens — where photos go (alone / in a group), この日のことが、まだ, and ✓ 行った as a state once there are memos
-    r = await m.evaluate("""async () => { const a = [$('#mBackup p').textContent.startsWith('元の写真は、この端末の中だけ')];
+    r = await m.evaluate("""async () => { const a = [$('#mBackup p').textContent.startsWith('写真は、この端末の中だけ。') && !$('#mRest').open && !!$('#mRest #mFile')];
       await photoInfo(); a.push($('#mPhotos').textContent.includes('写真はどこにも送らず'));
       const o = GR.anyOn; GR.anyOn = () => true; await photoInfo(); a.push($('#mPhotos').textContent.includes('グループに共有したメモの写真だけ、小さくして')); GR.anyOn = o; await photoInfo();
       closePanel('modal'); await new Promise(r => setTimeout(r, 300));
@@ -327,17 +327,19 @@ async def app(b, phone, base):
       const tidy = () => ['sheet', 'wsheet', 'drawer', 'modal', 'guide'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true));
       tidy(); await wait(400); ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill'].forEach(s => $(s).hidden = true); $('#toast').classList.remove('show', 'act');
       if (location.hash !== '#14204') { go('14204'); await wait(3000); }
-      const ms0 = localStorage.getItem('sanpo-ms'), places0 = new Map(Store.places), N0 = MS_N.slice(), c = $('#msCard');
+      const ms0 = localStorage.getItem('sanpo-ms'), places0 = new Map(Store.places), N0 = MS_N.slice(), c = $('#msCard'), pc = !document.body.classList.contains('sp'), side0 = Miles.side;
       try {
         localStorage.removeItem('sanpo-ms'); Miles.check(true); await wait(300);
         const T = [...IX.visited].filter(k => k[0] === 't').length, rest = () => townData.towns.filter(t => !isV(t.k));
         MS_N.splice(0, MS_N.length, T + 1, T + 2);
         selectByKey(rest()[0].k); await wait(900); $('#sToggle').click(); await wait(800);
         a.push($('#cT').parentElement.classList.contains('pop'));
-        await wait(1600); a.push(c.hidden, !!Miles.pend);
+        await wait(1600);
+        if (pc) { const R = c.getBoundingClientRect(); a.push(!c.hidden && R.right <= $('#sheet').getBoundingClientRect().left + 1, !Miles.pend); }   // v2.37.0: PC — now, over the map
+        else a.push(c.hidden, !!Miles.pend);
         closePanel('sheet'); await wait(1800);
         a.push(!c.hidden, !!c.querySelector('.big') && c.querySelector('.big').textContent === String(T + 1));
-        Miles.hide(); await wait(300);
+        Miles.hide(); await wait(300); Miles.side = () => false;   // the wait itself, on either
         selectByKey(rest()[0].k); await wait(900); $('#sToggle').click(); await wait(1700);
         a.push(c.hidden, !!Miles.pend); if (Miles.pend) Miles.pend.t -= 11 * 60000;
         closePanel('sheet'); await wait(1800); a.push(c.hidden, !Miles.pend);
@@ -351,7 +353,7 @@ async def app(b, phone, base):
       } finally {
         MS_N.splice(0, MS_N.length, ...N0); Store.places = places0; Store.commit();
         if (ms0 == null) localStorage.removeItem('sanpo-ms'); else localStorage.setItem('sanpo-ms', ms0);
-        Miles.pend = null; Miles.hide(); await wait(500); tidy(); if (HL) setHighlight(null); await wait(300);
+        Miles.side = side0; Miles.pend = null; Miles.hide(); await wait(500); tidy(); if (HL) setHighlight(null); await wait(300);
       }
       return a; }""")
     check(f'{tag}: 節目は、ひと息ついたときに — 行った makes the count glow, the card waits for the page to close, a long wait is let go; これまでの節目 in ノート → 散歩, newest first, opens its day', r == [True] * 12, r)
@@ -433,7 +435,8 @@ async def app(b, phone, base):
         const m = $('#mSafe'), bg = getComputedStyle(m).backgroundColor;
         a.push(m.querySelector('b').textContent, m.querySelector('.go').textContent, m.querySelector('.sm').textContent.includes('7日開かない間に'), bg !== 'rgb(255, 241, 232)' && bg === 'rgb(241, 240, 236)');
         a.push($('#a2hs').hidden, $('#a2hsBox .rule').textContent, $('#a2hsSteps').children.length, !$('#a2hsFold').hidden && !$('#a2hsFold').open && $('#a2hsNote').textContent.includes('バックアップから戻す'));
-        m.querySelector('.go').click(); await wait(700); const B = $('#a2hsBox').getBoundingClientRect(); a.push(B.top >= -2 && B.top < innerHeight / 2);
+        a.push($('#a2hsBox').offsetHeight === 0 && m.querySelector('.go').getAttribute('aria-expanded') === 'false');
+        m.querySelector('.go').click(); await wait(700); const B = $('#a2hsBox').getBoundingClientRect(); const M = m.getBoundingClientRect(); a.push(B.top >= M.bottom - 2 && B.top < M.bottom + 60 && B.height > 100 && m.querySelector('.go').textContent === '置きかた ⌃');   // v2.37.0: opens in place, right under
       } finally { if (ua0) Object.defineProperty(navigator, 'userAgent', ua0); else delete navigator.userAgent; kept = kept0; tidy(); await wait(300); a2hsText(); }
       // 次は、となりの町
       localStorage.removeItem('sanpo-next-off'); if (location.hash !== '#14204') { go('14204'); await wait(3000); }
@@ -447,7 +450,7 @@ async def app(b, phone, base):
       a.push(sp ? true : bf.content !== 'none' && bf.backgroundImage.startsWith('radial-gradient') && bf.pointerEvents === 'none');
       return a; }""")
     want = [True, True, True, ('撮る・' if phone else '') + '写真を選ぶ・寄ったところ・…', 1, 'false', 'Instagram・X のリンク・ほかのアプリの道のり（GPX）', True, 'true', True,
-            'ホーム画面に置くと、記録が消えなくなります。', '置きかた ›', True, True, True, 'ホーム画面に置く（3つ）', 3, True, True,
+            'ホーム画面に置くと、記録が消えなくなります。', '置きかた ⌄', True, True, True, 'ホーム画面に置く（3つ）', 3, True, True, True,
             True, 1, True, True, True, True, 'たたむ', True, 1, True]
     check(f'{tag}: 軽く・解決から・静かに — ＋ says the place once, its tools in one row (… opens the links and GPX); 記録のありか starts with the way; 次は、となりの町 is one line (ほか opens, たたむ folds); a PC\'s counts stay clear', r == want, r)
     # v2.33.0 使い方: the top of 設定; the things to try, coloured in from the records, one つぎは、これ; a row closes it and points at its
