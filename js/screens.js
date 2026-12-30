@@ -554,7 +554,7 @@ function keepPill() {   // returns true when it came out (Notice: one card an op
 }
 $('#keepGo').onclick = () => {
   $('#keepPill').hidden = true; $('#bData').onclick();
-  setTimeout(() => { const a = $('#a2hsBox'); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }, 300);
+  setTimeout(() => toA2hs(), 300);
 };
 $('#keepLater').onclick = () => { $('#keepPill').hidden = true; toast(keepN < 2 ? 'また今度、もう一度だけお知らせします' : '設定の「記録のありか」から、いつでも見られます', 3200); };
 $('#firstKeep').onclick = () => { $('#bData').onclick(); setTimeout(() => $('#fbBox').scrollIntoView({ block: 'center', behavior: 'smooth' }), 300); };
@@ -569,14 +569,20 @@ function safeBox() {
   m.hidden = false; m.classList.add('warn');   // v2.34.0: the way first — why, small, under it
   m.appendChild(el2('b', '', e.ios ? 'ホーム画面に置くと、記録が消えなくなります。' : 'ホーム画面に置くと、記録が消えにくくなります。'));
   m.appendChild(document.createElement('br'));
-  const go = el2('button', 'go', '置きかた ›'); go.type = 'button';
-  go.onclick = () => { const a = $('#a2hsBox'); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); };
+  const go = el2('button', 'go', ''); go.type = 'button'; go.id = 'a2hsGo'; go.setAttribute('aria-controls', 'a2hsBox'); a2hsOpen(!$('#a2hsBox').classList.contains('shut'), go);   // v2.37.0: the steps open in place
+  go.onclick = () => { const a = $('#a2hsBox'), on = a.classList.contains('shut'); a2hsOpen(on); if (on) growFrom(a, 0); };
   m.appendChild(go);
   m.appendChild(el2('span', 'sm', `いまはブラウザの中にあります（${recCnt()}）。` + (e.ios ? 'ブラウザのままだと、7日開かない間に消えることがあります（iPhone のきまり）。' : 'ブラウザのデータを消すと、記録も消えます。')));
 }
+function a2hsOpen(on, go) {   // v2.37.0: 記録のありか is short — the three steps open from 「置きかた ⌄」
+  const a = $('#a2hsBox'); a.classList.toggle('shut', !on); go = go || $('#a2hsGo');
+  if (go) { go.textContent = on ? '置きかた ⌃' : '置きかた ⌄'; go.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+}
+function toA2hs() { a2hsOpen(true); const a = $('#a2hsBox'); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }
 function a2hsText() {
   const e = env();
-  $('#a2hsBox').hidden = e.standalone || !e.phone;
+  $('#a2hsBox').hidden = e.standalone || !e.phone; $('#a2hsBox').classList.add('shut');
+  $('#mRest').open = !!e.standalone && !Store.places.size;   // the home-screen app, still empty: the way back is open
   safeText();
   if (e.standalone || !e.phone) return;
   const add = e.ios && /CriOS/.test(e.ua) ? 'アドレスバー右の共有ボタン（□に↑）→「ホーム画面に追加」→「追加」'
@@ -1159,7 +1165,7 @@ const Guide = {
   },
   setting(sel) {
     $('#bData').onclick();
-    setTimeout(() => { const a = $(sel); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }, 300);
+    setTimeout(() => { if (sel === '#a2hsBox') return toA2hs(); const a = $(sel); a.scrollIntoView({ block: 'start', behavior: 'smooth' }); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }, 300);
   },
   day0() {   // the first day there is anything
     let d = '9999-99-99';
@@ -1379,11 +1385,17 @@ const Miles = {
     const b = document.body.classList;
     return ['sheet-open', 'wsheet-open', 'drawer-open', 'ig-open', 'composing'].some(c => b.contains(c)) || $('#modal').classList.contains('open') || $('#routeDlg').classList.contains('open') || $('#guide').classList.contains('open');
   },
+  side() {   // PC, and only a page at the side is open (the map stays in view)
+    const b = document.body.classList;
+    return !b.contains('sp') && ['sheet-open', 'wsheet-open', 'drawer-open'].some(c => b.contains(c)) && !['ig-open', 'composing'].some(c => b.contains(c))
+      && !$('#modal').classList.contains('open') && !$('#routeDlg').classList.contains('open') && !$('#guide').classList.contains('open');
+  },
   next() {
     const p = this.pend; clearTimeout(this.t); if (!p) return;
     const b = document.body.classList, first = p.first;
     if (Date.now() - p.t > 600000 || b.contains('rec') || b.contains('first') || (first && welcomeDay)) { this.pend = null; return; }
     p.first = false;
+    if (first && this.side()) { this.pend = null; return this.show(p.x, p.k, true); }   // v2.37.0: PC — the page is at the side, the map is in view: now
     if (this.busy()) { this.t = setTimeout(() => this.next(), 800); return; }
     this.pend = null;
     if (first) this.show(p.x, p.k); else this.t = setTimeout(() => this.show(p.x, p.k), 450);   // after a wait: a breath once the page has gone
@@ -1392,9 +1404,9 @@ const Miles = {
     const el = $({ n: '#cT', a: '#cT', c: '#cM', p: '#cP' }[x.id[0]]); if (!el) return;
     const d = el.parentElement; setTimeout(() => { d.classList.add('pop'); setTimeout(() => d.classList.remove('pop'), 1800); }, 350);
   },
-  show(x, k) {
+  show(x, k, side) {
     const b = document.body.classList;
-    if (b.contains('rec') || b.contains('first') || welcomeDay || this.busy()) return;   // the day's page has it
+    if (b.contains('rec') || b.contains('first') || welcomeDay || (side ? !this.side() : this.busy())) return;   // the day's page has it
     const c = $('#msCard'), body = c.querySelector('.msb'), nm = this.name(x); body.textContent = '';
     const [, mo, da] = today().split('-'), cnt = n => n < 10 ? `${n}つ` : String(n), br = () => document.createElement('br');
     if (x.id[0] === 'n') {
@@ -1411,6 +1423,9 @@ const Miles = {
       const h = el2('h3', 'lt', ''); h.append('はじめての', br(), `${nm}。`); body.appendChild(h);
       body.appendChild(el2('p', '', (x.id[0] === 'c' ? '歩いた市や区が、' : '歩いた都道府県が、') + cnt(x.cnt) + 'になりました。'));
     }
+    let L = '', T = '';
+    if (side) { const pg = ['#sheet', '#wsheet', '#drawer'].map(q => $(q)).find(e => e.classList.contains('open')), r = pg && pg.getBoundingClientRect(); if (r && r.left > 360) { L = (r.left / 2) + 'px'; T = '70%'; } }   // over the map, a little under the town
+    c.style.left = L; c.style.top = T;
     c.hidden = false; void c.offsetWidth; c.classList.add('in');
     clearTimeout(this.ht); this.ht = setTimeout(() => this.hide(), 5000);
     setTimeout(() => { if (this.pd || c.hidden) return; this.pd = () => this.hide(); document.addEventListener('pointerdown', this.pd, { capture: true, once: true }); }, 60);
