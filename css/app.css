@@ -1159,3 +1159,16 @@ body:not(.sp) #stats:before{content:'';position:absolute;left:-70px;right:-40px;
 #fab{box-shadow:0 0 0 3px #fff,0 10px 26px rgba(255,79,0,.35)}
 /* v2.35.0 on a phone the dot is a light (loading, さんぽ中), not a button: 日本 is the ⌂ below */
 body.sp .brand{pointer-events:none}
+/* v2.36.0 節目: while the page is open, the count at the top glows once; これまでの節目 in ノート → 散歩 */
+#stats>div{transition:background-color .3s ease,box-shadow .3s ease}
+#stats>div.pop{background:rgba(255,79,0,.13);border-radius:12px;box-shadow:0 0 0 4px rgba(255,79,0,.13)}
+#stats>div.pop b{color:var(--accent-ink)}
+.msHist{margin:16px 0 8px}
+.msHist .lab{font:12px/1 var(--mono);letter-spacing:.16em;color:var(--mute);display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.msHist .lab:after{content:"";flex:1;height:1px;background:var(--hair)}
+.msHist .msLine{margin:0;gap:8px}
+.msHist .msLine button{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:32px;font:inherit;font-size:12px;color:var(--accent-ink);background:rgba(255,79,0,.07);border:0;border-radius:999px;padding:0 12px;letter-spacing:.03em;cursor:pointer}
+.msHist .msLine button::before{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
+.msHist .msLine button i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block}
+.msHist .msLine button em{font:12px/1 var(--mono);font-style:normal;color:#6e4e3e;letter-spacing:.02em}
+@media (hover:hover){.msHist .msLine button:hover{background:rgba(255,79,0,.12)}}
