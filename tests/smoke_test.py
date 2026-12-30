@@ -320,6 +320,41 @@ async def app(b, phone, base):
       await Thumbs.del(['tzoom1', 'tzoom2']);   // leave no practice photos (the backup card counts them)
       return a; }""")
     check(f'{tag}: 2本指で、写真だけ拡大 — zoom, move while big, もとの大きさに, double tap in and back, the next photo at its own size', r == [True, True, True, True, True, True, True, 2.5, 1, 1, '', True, True], r)
+    # v2.36.0 節目は、ひと息ついたときに: 行った on a town's page makes the count at the top glow, and the card waits while the page is open,
+    # then comes when it closes; one that waited over 10 minutes is let go (the day keeps it). これまでの節目 in ノート → 散歩: newest first,
+    # each opens its day
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [];
+      const tidy = () => ['sheet', 'wsheet', 'drawer', 'modal', 'guide'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true));
+      tidy(); await wait(400); ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill'].forEach(s => $(s).hidden = true); $('#toast').classList.remove('show', 'act');
+      if (location.hash !== '#14204') { go('14204'); await wait(3000); }
+      const ms0 = localStorage.getItem('sanpo-ms'), places0 = new Map(Store.places), N0 = MS_N.slice(), c = $('#msCard');
+      try {
+        localStorage.removeItem('sanpo-ms'); Miles.check(true); await wait(300);
+        const T = [...IX.visited].filter(k => k[0] === 't').length, rest = () => townData.towns.filter(t => !isV(t.k));
+        MS_N.splice(0, MS_N.length, T + 1, T + 2);
+        selectByKey(rest()[0].k); await wait(900); $('#sToggle').click(); await wait(800);
+        a.push($('#cT').parentElement.classList.contains('pop'));
+        await wait(1600); a.push(c.hidden, !!Miles.pend);
+        closePanel('sheet'); await wait(1800);
+        a.push(!c.hidden, !!c.querySelector('.big') && c.querySelector('.big').textContent === String(T + 1));
+        Miles.hide(); await wait(300);
+        selectByKey(rest()[0].k); await wait(900); $('#sToggle').click(); await wait(1700);
+        a.push(c.hidden, !!Miles.pend); if (Miles.pend) Miles.pend.t -= 11 * 60000;
+        closePanel('sheet'); await wait(1800); a.push(c.hidden, !Miles.pend);
+        openDrawer('walks'); await wait(900);
+        const h = document.querySelector('#drawer .msHist'), bs = h ? [...h.querySelectorAll('button')] : [];
+        a.push(!!h && h.querySelector('.lab').textContent === 'これまでの節目　2', bs.map(b => b.childNodes[1].textContent).join('|') === `${T + 2}の町|${T + 1}の町`);
+        const o0 = window.openWalk; let got = null; window.openWalk = d => { got = d; };
+        try { if (bs[0]) bs[0].click(); } finally { window.openWalk = o0; }
+        a.push(got === today());
+        tidy(); await wait(300);
+      } finally {
+        MS_N.splice(0, MS_N.length, ...N0); Store.places = places0; Store.commit();
+        if (ms0 == null) localStorage.removeItem('sanpo-ms'); else localStorage.setItem('sanpo-ms', ms0);
+        Miles.pend = null; Miles.hide(); await wait(500); tidy(); if (HL) setHighlight(null); await wait(300);
+      }
+      return a; }""")
+    check(f'{tag}: 節目は、ひと息ついたときに — 行った makes the count glow, the card waits for the page to close, a long wait is let go; これまでの節目 in ノート → 散歩, newest first, opens its day', r == [True] * 12, r)
     # v2.35.0 節目のごほうび: what was reached before says nothing; the next number of towns makes one card (gone at a touch); during さんぽ
     # no card, yet the day keeps it; near the end of a 市・区 次は says のこり N, and the whole of it makes one card; the day's page keeps
     # them (ぜんぶ first, then the biggest number). And: 記録のありか says "in this browser" once; ＋ has a white rim; on a phone the dot is
