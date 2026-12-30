@@ -1172,3 +1172,8 @@ body.sp .brand{pointer-events:none}
 .msHist .msLine button i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block}
 .msHist .msLine button em{font:12px/1 var(--mono);font-style:normal;color:#6e4e3e;letter-spacing:.02em}
 @media (hover:hover){.msHist .msLine button:hover{background:rgba(255,79,0,.12)}}
+
+/* v2.37.0: 設定 is short — the steps open from 「置きかた ⌄」, 戻す is folded */
+#a2hsBox.shut{display:none}
+#mRest>summary{font-size:13px;color:var(--ink)}
+#mRest>p{margin-top:4px}
