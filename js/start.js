@@ -7,7 +7,7 @@
 
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea')) { if (e.key === 'Escape') e.target.blur(); return; }
-  if (e.key === 'Escape') up();
+  if (e.key === 'Escape') { const c = $('#msCard'); if (!c.hidden && c.classList.contains('in')) Miles.hide(); else up(); }   // v2.38.1: Esc closes the card first
   else if (IG.on()) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); IG.step(e.key === 'ArrowLeft' ? -1 : 1); } }
   else if (e.key === '/' ) { e.preventDefault(); openDrawer('list'); setTimeout(() => $('#dFilter').focus(), 50); }
 });
