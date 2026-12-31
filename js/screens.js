@@ -1347,7 +1347,7 @@ async function delNoteUndo(n) {   // けす: gone at once, with 5 seconds to tak
    What was reached before (v2.35.0 came in, another device, a sync) is put down quietly. */
 const MS_N = [10, 30, 50, 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000];
 const Miles = {
-  KEY: 'sanpo-ms', t: 0, ht: 0, pd: null, pend: null,
+  KEY: 'sanpo-ms', t: 0, ht: 0, pd: null, pend: null, at: null,
   got() { try { const o = JSON.parse(localStorage.getItem(this.KEY) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (e) { return null; } },
   put(o) { try { localStorage.setItem(this.KEY, JSON.stringify(o)); } catch (e) {} },
   now() {   // all that is reached now, the biggest first: a whole 市・区, a 都道府県, a 市・区, a number of towns
@@ -1423,15 +1423,28 @@ const Miles = {
       const h = el2('h3', 'lt', ''); h.append('はじめての', br(), `${nm}。`); body.appendChild(h);
       body.appendChild(el2('p', '', (x.id[0] === 'c' ? '歩いた市や区が、' : '歩いた都道府県が、') + cnt(x.cnt) + 'になりました。'));
     }
-    let L = '', T = '';
-    if (side) { const pg = ['#sheet', '#wsheet', '#drawer'].map(q => $(q)).find(e => e.classList.contains('open')), r = pg && pg.getBoundingClientRect(); if (r && r.left > 360) { L = (r.left / 2) + 'px'; T = '70%'; } }   // over the map, a little under the town
-    c.style.left = L; c.style.top = T;
-    c.hidden = false; void c.offsetWidth; c.classList.add('in');
+    c.classList.remove('yr'); c.querySelector('.lb').lastChild.textContent = '節目';
+    c.style.left = ''; c.style.top = ''; c.hidden = false;
+    this.at = side ? k || '' : null; if (side) this.place(c, k);   // the map may still be moving to the town: applyView keeps it beside
+    void c.offsetWidth; c.classList.add('in');
     clearTimeout(this.ht); this.ht = setTimeout(() => this.hide(), 5000);
     setTimeout(() => { if (this.pd || c.hidden) return; this.pd = () => this.hide(); document.addEventListener('pointerdown', this.pd, { capture: true, once: true }); }, 60);
   },
+  place(c, k) {   // v2.38.0 PC: over the map, beside the town — above it if there is room, else under it; never on it
+    const pg = ['#sheet', '#wsheet', '#drawer'].map(q => $(q)).find(e => e.classList.contains('open')), r = pg && pg.getBoundingClientRect();
+    if (!r || r.left <= 360) return;
+    c.style.left = (r.left / 2) + 'px';
+    const t = k && document.querySelector(`#map path[data-k="${k}"]`), h = c.offsetHeight, w = c.offsetWidth, H = innerHeight, m = 72, g = 14;
+    if (!t) { c.style.top = '70%'; return; }
+    const R = t.getBoundingClientRect(), up = R.top - g - h, dn = R.bottom + g, cy = Math.min(Math.max((R.top + R.bottom) / 2 - h / 2, m), H - m - h);
+    let x = r.left / 2 - w / 2, y;
+    if (up >= m) y = up; else if (dn + h <= H - m) y = dn;
+    else if (R.left - g - w >= 12) { x = R.left - g - w; y = cy; } else if (R.right + g + w <= r.left - 12) { x = R.right + g; y = cy; }
+    else y = (R.top + R.bottom) / 2 < H / 2 ? H - m - h : m;   // a town bigger than the map: at the edge with the most of the map
+    c.style.left = (x + w / 2) + 'px'; c.style.top = (y + h / 2) + 'px';
+  },
   hide() {
-    const c = $('#msCard'); clearTimeout(this.ht);
+    const c = $('#msCard'); clearTimeout(this.ht); this.at = null;
     if (this.pd) { document.removeEventListener('pointerdown', this.pd, { capture: true }); this.pd = null; }
     if (c.hidden) return;
     c.classList.remove('in'); setTimeout(() => { if (!c.classList.contains('in')) c.hidden = true; }, 220);
@@ -1461,5 +1474,44 @@ const Miles = {
     });
     box.hidden = !ids.length;
   }
+};
+/* v2.38.0 元日に1回だけ: 「2026年のさんぽ」 — in January, the first open shows last year on one card (only if there was a walk). 「ふりかえる」 opens 散歩. */
+const Year = {
+  KEY: 'sanpo-yr',
+  sum(Y, days) {
+    const ds = days.filter(d => d.startsWith(Y + '-')), a = new Date(Y, 0, 1).getTime(), b = new Date(Y + 1, 0, 1).getTime();
+    const ts = [...Store.places].filter(([k, pl]) => pl && pl.v && k[0] === 't' && pl.u >= a && pl.u < b).map(([k]) => k);
+    const ms = [...Store.places].filter(([k, pl]) => pl && pl.v && k[0] === 'm' && pl.u >= a && pl.u < b).map(([k]) => k);
+    const mo = {}; ds.forEach(d => { const m = +d.slice(5, 7); mo[m] = (mo[m] || 0) + 1; });
+    const best = Object.keys(mo).sort((x, y) => mo[y] - mo[x] || x - y)[0];
+    return { Y, days: ds.length, towns: ts.length, munis: uniq([...ts, ...ms].map(k => k.slice(1, 6))).length, best: best ? +best : 0 };
+  },
+  check(t = today(), days = walkDays(), n = 0) {
+    if (t.slice(5, 7) !== '01') return;
+    const Y = +t.slice(0, 4) - 1; let seen = null; try { seen = localStorage.getItem(this.KEY); } catch (e) {}
+    if (seen === String(Y)) return;
+    const b = document.body.classList; if (b.contains('first')) return;
+    const s = this.sum(Y, days); if (!s.days && !s.towns) return;
+    if (b.contains('rec') || welcomeDay || Miles.busy() || !$('#msCard').hidden) { if (n < 60) setTimeout(() => this.check(t, days, n + 1), 2000); return; }
+    try { localStorage.setItem(this.KEY, String(Y)); } catch (e) {}
+    this.show(s);
+  },
+  show(s) {
+    const c = $('#msCard'), body = c.querySelector('.msb'); body.textContent = '';
+    c.querySelector('.lb').lastChild.textContent = `${s.Y}年のさんぽ`; c.classList.add('yr');
+    const h = el2('h3', 'yh', '');
+    if (s.towns) h.append('1年で、町を ', el2('b', '', String(s.towns)), ' ぬりました'); else h.append('1年で、', el2('b', '', String(s.days)), '日 歩きました');
+    body.appendChild(h);
+    const row = el2('div', 'ys', '');
+    [[s.days + '日', '歩いた日'], [String(s.munis), '市・区'], [s.best ? s.best + '月' : '—', 'よく歩いた月']].forEach(([v, l]) => { const d = el2('div', '', ''); d.append(el2('b', '', v), el2('span', '', l)); row.appendChild(d); });
+    body.appendChild(row);
+    const acts = el2('div', 'acts', ''), go = el2('button', 'btn', 'ふりかえる'), x = el2('button', 'btn ghost', 'とじる'); go.type = x.type = 'button';
+    go.onclick = () => { Miles.hide(); openDrawer('walks'); }; x.onclick = () => Miles.hide();
+    acts.append(go, x); body.appendChild(acts);
+    body.appendChild(el2('p', 'yf', `${s.Y + 1}年も、いっしょに歩きましょう`));
+    Miles.at = null; c.style.left = ''; c.style.top = ''; c.hidden = false; void c.offsetWidth; c.classList.add('in');
+    clearTimeout(Miles.ht);   // it stays until it is closed
+    setTimeout(() => { if (Miles.pd || c.hidden) return; Miles.pd = e => { if (!c.contains(e.target)) Miles.hide(); else { Miles.pd = null; } }; document.addEventListener('pointerdown', Miles.pd, { capture: true, once: true }); }, 60);
+  },
 };
 $('#msCard .x').onclick = () => Miles.hide();
