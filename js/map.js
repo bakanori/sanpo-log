@@ -50,6 +50,7 @@ function applyView() {
   svg.setAttribute('viewBox', `${V.cx - w / 2} ${V.cy - h / 2} ${w} ${h}`);
   sizeDots(); drawGrid(); drawScale();
   if (typeof placeHere === 'function') placeHere();   // いま ここ moves with the map
+  try { if (Miles.at != null && !$('#msCard').hidden) Miles.place($('#msCard'), Miles.at); } catch (e) {}   // v2.38.0 PC: the 節目 card stays beside its town
 }
 /* dots are zero-length strokes; their size is set in map units here (some mobile browsers ignore
    non-scaling-stroke for them and would draw them huge). [PC px, phone px] */
