@@ -28,6 +28,7 @@ NO_FIREBASE = 'var firebaseConfig = null;'   # the checks never talk to the real
 
 async def page(b, phone, base):
     ctx = await b.new_context(viewport={'width': 393, 'height': 852} if phone else {'width': 1366, 'height': 860}, is_mobile=phone, has_touch=phone, accept_downloads=True)
+    await ctx.add_init_script("try { localStorage.getItem('sanpo-yr') || localStorage.setItem('sanpo-yr', String(new Date().getFullYear() - 1)); } catch (e) {}")   # v2.38.1: in January, last year's card is not in the way (its own check sets it)
     await ctx.route('**/firebase-config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body=NO_FIREBASE))
     await ctx.add_init_script(INIT)
     m = await ctx.new_page(); errs = []
@@ -375,9 +376,21 @@ async def app(b, phone, base):
         go.click(); await wait(900); a.push($('#drawer').classList.contains('open') && dTab === 'walks' && c.classList.contains('in') === false);
         tidy(); await wait(500);
         Year.check('2027-01-03', D3); await wait(400); a.push(c.hidden || !c.classList.contains('in'));
+        // v2.38.1: a tap inside, then outside, closes it; Esc closes it; a 節目 waits for it; it is the opening's one card
+        localStorage.removeItem('sanpo-yr'); Year.check('2027-01-02', D3); await wait(400);
+        const tap = el => { const R = el.getBoundingClientRect(), o = { bubbles: true, clientX: R.left + 5, clientY: R.top + 5, pointerId: 1 }; el.dispatchEvent(new PointerEvent('pointerdown', o)); };
+        tap(c.querySelector('.ys')); await wait(100); const up1 = c.classList.contains('in'); tap($('#map')); await wait(400); a.push(up1 && !c.classList.contains('in'));
+        localStorage.removeItem('sanpo-yr'); Year.check('2027-01-02', D3); await wait(400);
+        a.push(Year.due('2027-01-02', D3) === null);   // once shown, not owed again
+        Miles.pend = { x: { id: 'n:10', n: 10 }, k: '', t: Date.now(), first: true }; Miles.next(); await wait(900); const kept = c.classList.contains('yr');
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(300); const shut = !c.classList.contains('in');
+        await wait(1500); a.push(kept && shut && !c.hidden && !c.classList.contains('yr'));
+        Miles.pend = null; Miles.hide(); await wait(400);
+        localStorage.removeItem('sanpo-yr'); const d0 = Notice.done, o0 = Notice.out(); Notice.done = false; ['#keepPill', '#bkPill', '#okPill', '#monPill', '#guidePill'].forEach(q => $(q).hidden = true);
+        const due0 = Year.due; Year.due = () => ({ Y: 2026 }); await Notice.run(); a.push(Notice.done && !Notice.out()); Year.due = due0; Notice.done = d0;
       } finally { if (y0 == null) localStorage.removeItem('sanpo-yr'); else localStorage.setItem('sanpo-yr', y0); Miles.hide(); tidy(); await wait(400); }
       return a; }""")
-    check(f'{tag}: 元日に1回だけ — in January, last year on one card (its numbers); ふりかえる opens 散歩; once a year; not in February, not with no walk', r == [True] * 7, r)
+    check(f'{tag}: 元日に1回だけ — in January, last year on one card (its numbers); ふりかえる opens 散歩; once a year; not in February, not with no walk; a tap outside or Esc closes it, a 節目 waits for it, it is the opening\'s one card', r == [True] * 11, r)
     # v2.35.0 節目のごほうび: what was reached before says nothing; the next number of towns makes one card (gone at a touch); during さんぽ
     # no card, yet the day keeps it; near the end of a 市・区 次は says のこり N, and the whole of it makes one card; the day's page keeps
     # them (ぜんぶ first, then the biggest number). And: 記録のありか says "in this browser" once; ＋ has a white rim; on a phone the dot is
@@ -641,6 +654,7 @@ async def app(b, phone, base):
 
 async def offline(b, base):
     ctx = await b.new_context(viewport={'width': 393, 'height': 852}, is_mobile=True, has_touch=True)
+    await ctx.add_init_script("try { localStorage.getItem('sanpo-yr') || localStorage.setItem('sanpo-yr', String(new Date().getFullYear() - 1)); } catch (e) {}")   # v2.38.1: in January, last year's card is not in the way (its own check sets it)
     await ctx.add_init_script(INIT)
     m = await ctx.new_page(); errs = []; phase = ['online']
     m.on('pageerror', lambda e: errs.append(phase[0] + ': ' + said(e)))
@@ -663,6 +677,7 @@ FSMOCK = open(os.path.join(ROOT, 'tests', 'fsmock.js'), encoding='utf-8').read()
 
 async def together(b, base):   # a group: わたしも行った on someone's memo
     ctx = await b.new_context(viewport={'width': 393, 'height': 852}, is_mobile=True, has_touch=True)
+    await ctx.add_init_script("try { localStorage.getItem('sanpo-yr') || localStorage.setItem('sanpo-yr', String(new Date().getFullYear() - 1)); } catch (e) {}")   # v2.38.1: in January, last year's card is not in the way (its own check sets it)
     await ctx.route('**/firebase-config.js', lambda r: r.fulfill(status=200, content_type='text/javascript', body='var firebaseConfig = { apiKey: "test", projectId: "demo" };'))
     await ctx.add_init_script(INIT + "\nwindow.__MOCKUSER = { uid: 'u1', displayName: 'たろう' }; try { localStorage.setItem('sanpo-fb', '1'); } catch (e) {}\n" + FSMOCK)
     m = await ctx.new_page(); errs = []; m.on('pageerror', lambda e: errs.append(said(e)))
