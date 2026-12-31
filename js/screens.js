@@ -1051,6 +1051,7 @@ const Notice = {
   async run() {
     if (this.done) return;
     if (this.out()) { this.done = true; return; }
+    if (Year.due()) { this.done = true; return; }   // v2.38.1: 元日の「○年のさんぽ」 is this opening's one card
     if (this.busy()) { if (++this.tries < 15) { clearTimeout(this.t); this.t = setTimeout(() => this.run(), this.undo() ? 6000 : 20000); } return; }   // writing, walking: later; もどす: once it is gone
     for (const f of [keepPill, backupPill, okaeriPill, monthPill, guidePill]) if (await f()) { this.done = true; if ($('#toast').classList.contains('show')) toastSpot(); return; }
   },
@@ -1059,7 +1060,7 @@ const Notice = {
 keepAsk().then(() => { keepFirst(); Notice.soon(2500); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { Notice.away = Date.now(); return; }
-  if (Notice.away && Date.now() - Notice.away > 10 * 6e4) { Notice.done = false; Notice.tries = 0; if (!okaeriOn()) $('#okPill').hidden = true; }   // back after a while: a new opening (yesterday's おかえり goes)
+  if (Notice.away && Date.now() - Notice.away > 10 * 6e4) { Notice.done = false; Notice.tries = 0; setTimeout(() => Year.check(), 1500); /* v2.38.1: left open over New Year's Eve */ if (!okaeriOn()) $('#okPill').hidden = true; }   // back after a while: a new opening (yesterday's おかえり goes)
   Notice.soon(1200);
 });
 /* ---------- 使い方 (v2.33.0) ----------
@@ -1383,8 +1384,9 @@ const Miles = {
      (10 minutes at most; the day's page keeps it anyway). Meanwhile the count at the top glows once. During さんぽ and over おかえり it is not shown. */
   busy() {
     const b = document.body.classList;
-    return ['sheet-open', 'wsheet-open', 'drawer-open', 'ig-open', 'composing'].some(c => b.contains(c)) || $('#modal').classList.contains('open') || $('#routeDlg').classList.contains('open') || $('#guide').classList.contains('open');
+    return ['sheet-open', 'wsheet-open', 'drawer-open', 'ig-open', 'composing'].some(c => b.contains(c)) || this.yr() || $('#modal').classList.contains('open') || $('#routeDlg').classList.contains('open') || $('#guide').classList.contains('open');
   },
+  yr() { const c = $('#msCard'); return !c.hidden && c.classList.contains('yr') && c.classList.contains('in'); },   // v2.38.1: 「○年のさんぽ」 is up — a 節目 waits for it
   side() {   // PC, and only a page at the side is open (the map stays in view)
     const b = document.body.classList;
     return !b.contains('sp') && ['sheet-open', 'wsheet-open', 'drawer-open'].some(c => b.contains(c)) && !['ig-open', 'composing'].some(c => b.contains(c))
@@ -1395,7 +1397,7 @@ const Miles = {
     const b = document.body.classList, first = p.first;
     if (Date.now() - p.t > 600000 || b.contains('rec') || b.contains('first') || (first && welcomeDay)) { this.pend = null; return; }
     p.first = false;
-    if (first && this.side()) { this.pend = null; return this.show(p.x, p.k, true); }   // v2.37.0: PC — the page is at the side, the map is in view: now
+    if (first && this.side() && !this.yr()) { this.pend = null; return this.show(p.x, p.k, true); }   // v2.37.0: PC — the page is at the side, the map is in view: now
     if (this.busy()) { this.t = setTimeout(() => this.next(), 800); return; }
     this.pend = null;
     if (first) this.show(p.x, p.k); else this.t = setTimeout(() => this.show(p.x, p.k), 450);   // after a wait: a breath once the page has gone
@@ -1406,7 +1408,7 @@ const Miles = {
   },
   show(x, k, side) {
     const b = document.body.classList;
-    if (b.contains('rec') || b.contains('first') || welcomeDay || (side ? !this.side() : this.busy())) return;   // the day's page has it
+    if (b.contains('rec') || b.contains('first') || welcomeDay || (side ? !this.side() || this.yr() : this.busy())) return;   // the day's page has it
     const c = $('#msCard'), body = c.querySelector('.msb'), nm = this.name(x); body.textContent = '';
     const [, mo, da] = today().split('-'), cnt = n => n < 10 ? `${n}つ` : String(n), br = () => document.createElement('br');
     if (x.id[0] === 'n') {
@@ -1486,12 +1488,15 @@ const Year = {
     const best = Object.keys(mo).sort((x, y) => mo[y] - mo[x] || x - y)[0];
     return { Y, days: ds.length, towns: ts.length, munis: uniq([...ts, ...ms].map(k => k.slice(1, 6))).length, best: best ? +best : 0 };
   },
-  check(t = today(), days = walkDays(), n = 0) {
-    if (t.slice(5, 7) !== '01') return;
+  due(t = today(), days = walkDays()) {   // v2.38.1: the card is owed this opening — then it is the opening's one card (Notice waits for the next)
+    if (t.slice(5, 7) !== '01') return null;
     const Y = +t.slice(0, 4) - 1; let seen = null; try { seen = localStorage.getItem(this.KEY); } catch (e) {}
-    if (seen === String(Y)) return;
-    const b = document.body.classList; if (b.contains('first')) return;
-    const s = this.sum(Y, days); if (!s.days && !s.towns) return;
+    if (seen === String(Y) || document.body.classList.contains('first')) return null;
+    const s = this.sum(Y, days); return s.days || s.towns ? s : null;
+  },
+  check(t = today(), days = walkDays(), n = 0) {
+    const s = this.due(t, days); if (!s) return;
+    const b = document.body.classList, Y = s.Y;
     if (b.contains('rec') || welcomeDay || Miles.busy() || !$('#msCard').hidden) { if (n < 60) setTimeout(() => this.check(t, days, n + 1), 2000); return; }
     try { localStorage.setItem(this.KEY, String(Y)); } catch (e) {}
     this.show(s);
@@ -1511,7 +1516,7 @@ const Year = {
     body.appendChild(el2('p', 'yf', `${s.Y + 1}年も、いっしょに歩きましょう`));
     Miles.at = null; c.style.left = ''; c.style.top = ''; c.hidden = false; void c.offsetWidth; c.classList.add('in');
     clearTimeout(Miles.ht);   // it stays until it is closed
-    setTimeout(() => { if (Miles.pd || c.hidden) return; Miles.pd = e => { if (!c.contains(e.target)) Miles.hide(); else { Miles.pd = null; } }; document.addEventListener('pointerdown', Miles.pd, { capture: true, once: true }); }, 60);
+    setTimeout(() => { if (Miles.pd || c.hidden) return; Miles.pd = e => { if (!c.contains(e.target)) Miles.hide(); }; document.addEventListener('pointerdown', Miles.pd, { capture: true }); }, 60);   // v2.38.1: a tap inside doesn't use it up
   },
 };
 $('#msCard .x').onclick = () => Miles.hide();
