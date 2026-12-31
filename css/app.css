@@ -1177,3 +1177,13 @@ body.sp .brand{pointer-events:none}
 #a2hsBox.shut{display:none}
 #mRest>summary{font-size:13px;color:var(--ink)}
 #mRest>p{margin-top:4px}
+/* v2.38.0 元日に1回だけ「2026年のさんぽ」 */
+#msCard.yr .msb h3.yh{font-size:20px;font-weight:700;line-height:1.4;margin:6px 0 14px}
+#msCard.yr .yh b{color:#ff4f00}
+#msCard.yr .ys{display:flex;gap:8px;margin-bottom:14px}
+#msCard.yr .ys>div{flex:1;background:#fff4ee;border-radius:12px;padding:10px 4px;text-align:center}
+#msCard.yr .ys b{display:block;font-size:18px;font-weight:700;color:#141414}
+#msCard.yr .ys span{display:block;font-size:12px;color:#6e4e3e;margin-top:2px}
+#msCard.yr .acts{display:flex;gap:8px}
+#msCard.yr .acts .btn{flex:1;min-height:44px}
+#msCard.yr .yf{font-size:12px;color:#6b6b65;text-align:center;margin:10px 0 0}
