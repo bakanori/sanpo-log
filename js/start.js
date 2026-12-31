@@ -105,7 +105,7 @@ let pendingAdd = '';
     const ok = D.japanFeats.find(f => f.c === '47').bb;
     JAPAN_BB = [Math.min(PX(129.3), ok[0] - 10), PY(45.55), Math.max(PX(145.85), ok[2]), Math.max(PY(31.0), ok[3] + 10)];
     renderPrefs(); drawMe();
-    Store.init(); Miles.check(true);   // 節目: what was already reached before v2.35.0 says nothing
+    Store.init(); Miles.check(true); setTimeout(() => Year.check(), 2500);   // v2.38.0 元日に1回だけ   // 節目: what was already reached before v2.35.0 says nothing
     Sync.load(); Sync.paint();
     try { if (FB.enabled() && (localStorage.getItem('sanpo-fb') || GR.pending())) FB.load().catch(() => {}); } catch (e) {}
     Object.assign(V, fitView(JAPAN_BB)); V.s *= 1.6; applyView();
