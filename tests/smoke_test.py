@@ -332,10 +332,11 @@ async def app(b, phone, base):
         localStorage.removeItem('sanpo-ms'); Miles.check(true); await wait(300);
         const T = [...IX.visited].filter(k => k[0] === 't').length, rest = () => townData.towns.filter(t => !isV(t.k));
         MS_N.splice(0, MS_N.length, T + 1, T + 2);
-        selectByKey(rest()[0].k); await wait(900); $('#sToggle').click(); await wait(800);
+        const K = rest()[0].k; selectByKey(K); await wait(900); $('#sToggle').click(); await wait(800);
         a.push($('#cT').parentElement.classList.contains('pop'));
         await wait(1600);
-        if (pc) { const R = c.getBoundingClientRect(); a.push(!c.hidden && R.right <= $('#sheet').getBoundingClientRect().left + 1, !Miles.pend); }   // v2.37.0: PC — now, over the map
+        if (pc) { const R = c.getBoundingClientRect(), Q = document.querySelector(`#map path[data-k="${K}"]`).getBoundingClientRect(); const SL = $('#sheet').getBoundingClientRect().left, big = (Q.bottom - Q.top) * (Math.min(Q.right, SL) - Math.max(Q.left, 0)) > .4 * innerHeight * SL;   // a town bigger than the map can't be missed
+          a.push(!c.hidden && R.right <= SL + 1 && R.left >= 0 && (big || R.bottom <= Q.top + 1 || R.top >= Q.bottom - 1 || R.right <= Q.left + 1 || R.left >= Q.right - 1), !Miles.pend); }   // v2.38.0: never on the town   // v2.37.0: PC — now, over the map
         else a.push(c.hidden, !!Miles.pend);
         closePanel('sheet'); await wait(1800);
         a.push(!c.hidden, !!c.querySelector('.big') && c.querySelector('.big').textContent === String(T + 1));
@@ -357,6 +358,26 @@ async def app(b, phone, base):
       }
       return a; }""")
     check(f'{tag}: 節目は、ひと息ついたときに — 行った makes the count glow, the card waits for the page to close, a long wait is let go; これまでの節目 in ノート → 散歩, newest first, opens its day', r == [True] * 12, r)
+    # v2.38.0 元日に1回だけ: in January the first open shows last year on one card — its numbers, ふりかえる opens 散歩; once a year;
+    # not outside January, not with no walk that year
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [];
+      const tidy = () => ['sheet', 'wsheet', 'drawer', 'modal', 'guide'].forEach(id => $('#' + id).classList.contains('open') && closePanel(id, true));
+      tidy(); Miles.hide(); await wait(500); const c = $('#msCard'), y0 = localStorage.getItem('sanpo-yr'), D3 = ['2026-05-03', '2026-05-10', '2026-07-01', '2025-12-30'];
+      try {
+        localStorage.removeItem('sanpo-yr');
+        Year.check('2027-02-01', D3); await wait(300); a.push(c.hidden);
+        Year.check('2031-01-02', []); await wait(300); a.push(c.hidden && localStorage.getItem('sanpo-yr') == null);
+        Year.check('2027-01-02', D3); await wait(400);
+        const t = c.textContent, R = c.getBoundingClientRect();
+        a.push(!c.hidden && c.classList.contains('yr') && t.includes('2026年のさんぽ') && t.includes('3日') && t.includes('5月') && t.includes('2027年も'));
+        a.push(R.top >= 0 && R.bottom <= innerHeight && localStorage.getItem('sanpo-yr') === '2026');
+        const go = [...c.querySelectorAll('.btn')].find(b => b.textContent === 'ふりかえる'); a.push(!!go && go.getBoundingClientRect().height >= 44);
+        go.click(); await wait(900); a.push($('#drawer').classList.contains('open') && dTab === 'walks' && c.classList.contains('in') === false);
+        tidy(); await wait(500);
+        Year.check('2027-01-03', D3); await wait(400); a.push(c.hidden || !c.classList.contains('in'));
+      } finally { if (y0 == null) localStorage.removeItem('sanpo-yr'); else localStorage.setItem('sanpo-yr', y0); Miles.hide(); tidy(); await wait(400); }
+      return a; }""")
+    check(f'{tag}: 元日に1回だけ — in January, last year on one card (its numbers); ふりかえる opens 散歩; once a year; not in February, not with no walk', r == [True] * 7, r)
     # v2.35.0 節目のごほうび: what was reached before says nothing; the next number of towns makes one card (gone at a touch); during さんぽ
     # no card, yet the day keeps it; near the end of a 市・区 次は says のこり N, and the whole of it makes one card; the day's page keeps
     # them (ぜんぶ first, then the biggest number). And: 記録のありか says "in this browser" once; ＋ has a white rim; on a phone the dot is
