@@ -52,6 +52,7 @@ while read -r TAG RT TYPE OS NAME; do
       # v2.38.3: why it stopped — the lines that say so, and the end of the log (the log itself goes with the fresh iPhone)
       grep -nE "error|Error|[Ff]ailed|XCTAssert|Timed out|crash|Lost connection|interrupt|Restarting" "$OUT/$TAG/test.log" | tail -60 > "$OUT/$TAG-try1-why.txt"
       tail -120 "$OUT/$TAG/test.log" > "$OUT/$TAG-try1-tail.txt"
+      for f in "$OUT/$TAG"/*.txt; do case "$(basename "$f")" in notes.txt|device.txt|home-tries.txt|safari-done.txt) ;; *) cp "$f" "$OUT/$TAG-try1-$(basename "$f")";; esac; done   # what was on the screen when a button was not found
       echo "(once more, on a fresh iPhone)"
     fi
     gone
