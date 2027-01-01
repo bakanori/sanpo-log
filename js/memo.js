@@ -292,7 +292,7 @@ function bulkDlg(ph, over, onDone) {
         saved += ids.length;
       }
     }
-    toast(`写真 ${saved} 枚を、メモにのこしました` + (full ? `（${full} 枚は、メモがいっぱいでした。1つのメモに8枚まで）` : ''), 3600);
+    if (saved) toast(`写真 ${saved} 枚を、メモにのこしました` + (full ? `（${full} 枚は、メモがいっぱいでした。1つのメモに8枚まで）` : ''), 3600);
     if (onDone) onDone();
   };
   routeDlg('写真を、メモへ', [
@@ -338,7 +338,12 @@ function okaeriOn() {
   return !!(has && new Date().getHours() >= 16 && seen !== d && !Rec.st && !document.body.classList.contains('first'));
 }
 $('#okPill').onclick = () => okaeri(today());
-async function saveThumbs(ds) { const ids = []; for (const o of ds) { const id = Thumbs.newId(); await Thumbs.put(id, o.d || o, false, o.s); ids.push(id); } return ids; }
+async function saveThumbs(ds) {   // v2.39.0: only the photos that were really stored go on the memo; the memo's words are already kept
+  const ids = []; let lost = 0;
+  for (const o of ds) { const id = Thumbs.newId(); if (await Thumbs.put(id, o.d || o, false, o.s)) ids.push(id); else lost++; }
+  if (lost) toast(Thumbs.full ? `この端末の空きが足りず、写真 ${lost} 枚をのこせませんでした（メモの文は、のこしています）。いらない写真をけすか、端末の空きを増やしてから、もう一度どうぞ` : `写真 ${lost} 枚をのこせませんでした（メモの文は、のこしています）。もう一度どうぞ`, 6000);
+  return ids;
+}
 function tagChips(tags) {
   const f = document.createDocumentFragment();
   const gt = GR.allTags(), gc = GR.anyOn() ? (GR.cur() || GR.live()[0]).color(GR.me()) : null;
@@ -795,9 +800,10 @@ function paintFormThumbs() {
   paintPick();
 }
 // 撮る (v2.22.0): the camera at once; 写真を選ぶ: the phone's photos at once (no box between)
-const addFormPhotos = ds => { formThumbs = formThumbs.concat(ds).slice(0, 6); paintFormThumbs(); };
-$('#fCam').onclick = () => { if (formThumbs.length >= 6) return toast('写真は6枚までです'); pickPhotos(1, addFormPhotos, true); };
-$('#fPick').onclick = () => { if (formThumbs.length >= 6) return toast('写真は6枚までです'); pickPhotos(6 - formThumbs.length, addFormPhotos); };
+const PIC_MAX = 8;   // v2.39.0: one memo holds 8 photos — the same when writing and when fixing it
+const addFormPhotos = ds => { formThumbs = formThumbs.concat(ds).slice(0, PIC_MAX); paintFormThumbs(); };
+$('#fCam').onclick = () => { if (formThumbs.length >= PIC_MAX) return toast(`写真は${PIC_MAX}枚までです`); pickPhotos(1, addFormPhotos, true); };
+$('#fPick').onclick = () => { if (formThumbs.length >= PIC_MAX) return toast(`写真は${PIC_MAX}枚までです`); pickPhotos(PIC_MAX - formThumbs.length, addFormPhotos); };
 // Instagram・X: copy the post's link there, come back, one tap
 function addPhotoLinks(txt) {
   const ls = parseLinks(txt);
