@@ -391,6 +391,17 @@ async def app(b, phone, base):
       } finally { if (y0 == null) localStorage.removeItem('sanpo-yr'); else localStorage.setItem('sanpo-yr', y0); Miles.hide(); tidy(); await wait(400); }
       return a; }""")
     check(f'{tag}: 元日に1回だけ — in January, last year on one card (its numbers); ふりかえる opens 散歩; once a year; not in February, not with no walk; a tap outside or Esc closes it, a 節目 waits for it, it is the opening\'s one card', r == [True] * 11, r)
+    # v2.39.0 写真の点検: 8 photos when writing too (was 6); a full device keeps the memo's words and says so; an unreadable photo is told
+    r = await m.evaluate("""async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), a = [];
+      const c = document.createElement('canvas'); c.width = 400; c.height = 300; c.getContext('2d').fillRect(0, 0, 400, 300); const d = c.toDataURL('image/jpeg', .8);
+      formThumbs = []; addFormPhotos(Array.from({ length: 10 }, () => ({ d, s: d }))); a.push(formThumbs.length === 8 && PIC_MAX === 8);
+      $('#fPick').click(); await wait(100); a.push($('#toast').textContent.includes('8枚まで')); formThumbs = []; paintFormThumbs();
+      const put0 = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+      let ids; try { ids = await saveThumbs([{ d, s: d }]); } finally { IDBObjectStore.prototype.put = put0; }
+      a.push(ids.length === 0 && Thumbs.full && $('#toast').textContent.includes('空きが足りず') && $('#toast').textContent.includes('メモの文は、のこしています'));
+      const id = Thumbs.newId(); a.push(await Thumbs.put(id, d, false, d) === true && await Thumbs.src(id) === d); await Thumbs.del([id]);
+      return a; }""")
+    check(f'{tag}: 写真の点検 — 8 photos when writing too; a full device keeps the memo and says so in Japanese; a stored photo reads back', r == [True] * 4, r)
     # v2.38.2 行った日を残す: the day a place became 行った is kept (vd) — through edits, a backup and sync — and 「○年のさんぽ」 counts by it
     r = await m.evaluate("""async () => { const a = [], places0 = new Map(Store.places);
       try {
