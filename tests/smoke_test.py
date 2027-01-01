@@ -391,6 +391,22 @@ async def app(b, phone, base):
       } finally { if (y0 == null) localStorage.removeItem('sanpo-yr'); else localStorage.setItem('sanpo-yr', y0); Miles.hide(); tidy(); await wait(400); }
       return a; }""")
     check(f'{tag}: 元日に1回だけ — in January, last year on one card (its numbers); ふりかえる opens 散歩; once a year; not in February, not with no walk; a tap outside or Esc closes it, a 節目 waits for it, it is the opening\'s one card', r == [True] * 11, r)
+    # v2.38.2 行った日を残す: the day a place became 行った is kept (vd) — through edits, a backup and sync — and 「○年のさんぽ」 counts by it
+    r = await m.evaluate("""async () => { const a = [], places0 = new Map(Store.places);
+      try {
+        const k = townData.towns.find(t => !isV(t.k)).k, t0 = Date.now();
+        Store.setVisited(k, true); const v1 = Store.places.get(k).vd; a.push(v1 >= t0 && v1 <= Date.now());
+        Store.setHome(k, true); Store.setVisited(k, true); a.push(Store.places.get(k).vd === v1 && Store.places.get(k).u >= v1);
+        a.push(cleanPlace(JSON.parse(JSON.stringify(Store.dump().places[k]))).vd === v1);
+        Store.setVisited(k, false); a.push(!('vd' in Store.places.get(k)) && !('vd' in cleanPlace({ v: false, vd: 5 })));
+        const d26 = new Date(2026, 5, 1).getTime(), d27 = new Date(2027, 0, 1, 12).getTime();
+        Store.places.set(k, { ...Store.places.get(k), v: true, vd: d26, u: d27 });
+        const s26 = Year.sum(2026, []), s27 = Year.sum(2027, []); Store.places.set(k, { ...Store.places.get(k), vd: undefined });
+        const s26b = Year.sum(2026, []);
+        a.push(s26.towns === s26b.towns + 1 && s27.towns >= 0 && Year.sum(2027, []).towns === s27.towns + 1);
+      } finally { Store.places = places0; Store.save(); reindex(); changed(); }
+      return a; }""")
+    check(f'{tag}: 行った日を残す — the day a place became 行った stays through edits and a backup, goes with 行ってない, and 「○年のさんぽ」 counts by it', r == [True] * 5, r)
     # v2.35.0 節目のごほうび: what was reached before says nothing; the next number of towns makes one card (gone at a touch); during さんぽ
     # no card, yet the day keeps it; near the end of a 市・区 次は says のこり N, and the whole of it makes one card; the day's page keeps
     # them (ぜんぶ first, then the biggest number). And: 記録のありか says "in this browser" once; ＋ has a white rim; on a phone the dot is
