@@ -254,18 +254,23 @@ final class IPhoneCheck: XCTestCase {
     }
 
     @MainActor func addOnce() -> Bool {
+        // v2.38.3: start each go from the page freshly opened — Safari's bar is then full (Share is on it), and nothing
+        // a last go left open (a menu, a sheet) is in the way. The records stay; only the page is opened again.
         safari.activate(); Thread.sleep(forTimeInterval: 1)
-        note("Safari: looking for Share")   // v2.38.3: so a stop here is seen in the notes
+        XCUIDevice.shared.system.open(URL(string: site)!); Thread.sleep(forTimeInterval: 4)
+        answer([safari, springboard], for: 2); closeTips()
+        note("Safari: the page opened again, looking for Share")
         let share = NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")
+        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch
         var got = tapFirst([safari.buttons.matching(share).firstMatch])
-        if got == nil {   // newer Safari: the ⋯ menu first, then Share
-            if let m = tapFirst([safari.buttons.matching(NSPredicate(format: "label IN {'More', 'Page Menu', 'Show Page Menu', 'Options'} OR identifier == 'PageFormatMenuButton'")).firstMatch]) {
-                note("Safari menu: \(m)"); Thread.sleep(forTimeInterval: 1)
-                got = tapFirst([safari.descendants(matching: .any).matching(share).firstMatch], wait: 3)
+        if got == nil {   // newer Safari: the ⋯ menu first — 「Add to Home Screen」 may be in it, else Share
+            if let m = tapFirst([safari.buttons.matching(NSPredicate(format: "label IN {'More', 'Page Menu', 'Show Page Menu', 'Options'} OR identifier IN {'PageFormatMenuButton', 'MoreMenuButton'}")).firstMatch]) {
+                note("Safari menu: \(m)"); Thread.sleep(forTimeInterval: 1.5)
+                if add.exists && add.isHittable { note("Safari menu has Add to Home Screen"); got = "menu" }
+                else { got = tapFirst([safari.descendants(matching: .any).matching(share).firstMatch], wait: 3) }
             }
         }
         guard got != nil else { note("no Share button"); dump(safari, "safari_share"); return false }
-        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch
         _ = add.waitForExistence(timeout: 10); Thread.sleep(forTimeInterval: 1)
         for _ in 0..<4 where !(add.exists && add.isHittable) {
             let sheet = safari.otherElements["ShareSheet.RemoteContainerView"]
