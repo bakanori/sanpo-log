@@ -1,0 +1,300 @@
+    t =     0.00s Start Test at 2027-01-01 07:12:02.430
+    t =    15.91s Set Up
+/Users/runner/work/sanpo-log/sanpo-log/tests/ios/IPhoneCheck/IPhoneCheck.swift:173: error: -[IPhoneCheck.IPhoneCheck test2_HomeScreen] : Failed to get screenshot: Timed out while requesting screenshot.
+    t =    93.30s Tear Down
+Test Case '-[IPhoneCheck.IPhoneCheck test2_HomeScreen]' failed (96.701 seconds).
+Test Case '-[IPhoneCheck.IPhoneCheck test2_HomeScreen]' started (Iteration 2 of 3).
+    t =     0.00s Start Test at 2027-01-01 07:13:39.132
+    t =     0.04s Set Up
+    t =     2.34s Open com.apple.mobilesafari
+    t =     2.34s     Activate com.apple.mobilesafari
+    t =     2.63s         Wait for com.apple.mobilesafari to idle
+    t =     3.72s Opening default application for URL https://bakanori.github.io/sanpo-log/
+    t =     3.82s     Wait for com.apple.mobilesafari to idle
+    t =     8.03s Checking existence of `Alert (First Match)`
+    t =     8.14s Get number of matches for: Descendants matching type WebView
+    t =     8.18s Checking existence of `Alert (First Match)`
+    t =     8.26s Get number of matches for: Descendants matching type WebView
+    t =     8.30s Checking existence of `"Continue" Button`
+    t =     8.36s Checking existence of `"Not Now" Button`
+    t =     8.41s Checking existence of `"Close" Button`
+    t =     8.45s Checking existence of `"Dismiss" Button`
+    t =     8.99s Checking existence of `Alert (First Match)`
+    t =     9.06s Get number of matches for: Descendants matching type WebView
+    t =     9.13s Checking existence of `Alert (First Match)`
+    t =     9.26s Get number of matches for: Descendants matching type WebView
+    t =     9.30s Checking existence of `"Continue" Button`
+    t =     9.34s Checking existence of `"Not Now" Button`
+    t =     9.39s Checking existence of `"Close" Button`
+    t =     9.43s Checking existence of `"Dismiss" Button`
+    t =     9.99s Checking existence of `Alert (First Match)`
+    t =    10.08s Get number of matches for: Descendants matching type WebView
+    t =    10.14s Checking existence of `Alert (First Match)`
+    t =    10.21s Get number of matches for: Descendants matching type WebView
+    t =    10.24s Checking existence of `"Continue" Button`
+    t =    10.28s Checking existence of `"Not Now" Button`
+    t =    10.31s Checking existence of `"Close" Button`
+    t =    10.34s Checking existence of `"Dismiss" Button`
+    t =    10.89s Checking existence of `"Close" Button`
+    t =    11.01s Checking existence of `"xmark.circle.fill" Button`
+CHECK Safari: the page opened again, looking for Share
+    t =    11.11s Checking existence of `Button (First Match)`
+    t =    11.50s Checking existence of `Button (First Match)`
+    t =    11.90s Checking existence of `Button (First Match)`
+    t =    12.28s Checking existence of `Button (First Match)`
+    t =    12.70s Checking existence of `Button (First Match)`
+    t =    13.09s Checking existence of `Button (First Match)`
+    t =    13.48s Checking existence of `Button (First Match)`
+    t =    13.51s Find the Button (First Match)
+    t =    13.58s Find the "MoreMenuButton" Button
+    t =    13.63s Tap "MoreMenuButton" Button
+    t =    13.63s     Wait for com.apple.mobilesafari to idle
+    t =    13.63s     Find the "MoreMenuButton" Button
+    t =    13.68s     Check for interrupting elements affecting "MoreMenuButton" Button
+    t =    13.76s     Synthesize event
+    t =    14.12s     Wait for com.apple.mobilesafari to idle
+CHECK Safari menu: More
+    t =    17.24s Checking existence of `Any (First Match)`
+    t =    17.45s Checking existence of `Any (First Match)`
+    t =    17.49s Find the Any (First Match)
+    t =    17.55s Find the "ShareButton" Button
+    t =    17.59s Tap "ShareButton" Button
+    t =    17.59s     Wait for com.apple.mobilesafari to idle
+    t =    17.60s     Find the "ShareButton" Button
+    t =    17.65s     Check for interrupting elements affecting "ShareButton" Button
+    t =    17.75s     Synthesize event
+    t =    18.06s     Wait for com.apple.mobilesafari to idle
+    t =    19.99s Waiting 10.0s for Any (First Match) to exist
+    t =    21.00s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    21.01s         Checking existence of `Any (First Match)`
+    t =    21.18s         Capturing element debug description
+    t =    22.20s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    22.20s         Checking existence of `Any (First Match)`
+    t =    24.71s         Capturing element debug description
+    t =    24.99s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    25.00s         Checking existence of `Any (First Match)`
+    t =    26.07s         Capturing element debug description
+    t =    27.00s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    27.01s         Checking existence of `Any (First Match)`
+    t =    27.45s         Capturing element debug description
+    t =    28.09s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    28.14s         Checking existence of `Any (First Match)`
+    t =    29.45s         Capturing element debug description
+    t =    30.01s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    30.01s         Checking existence of `Any (First Match)`
+    t =    30.28s         Capturing element debug description
+    t =    30.34s     Checking existence of `Any (First Match)`
+    t =    31.74s Collecting debug information to assist test failure triage
+    t =    31.96s     Requesting snapshot of accessibility hierarchy for app with pid 28772
+    t =    34.36s Checking existence of `Any (First Match)`
+    t =    34.92s Checking existence of `"ShareSheet.RemoteContainerView" Other`
+    t =    35.67s Swipe up "ShareSheet.RemoteContainerView" Other
+    t =    35.67s     Wait for com.apple.mobilesafari to idle
+    t =    35.75s     Find the "ShareSheet.RemoteContainerView" Other
+    t =    36.62s     Check for interrupting elements affecting "ShareSheet.RemoteContainerView" Other
+    t =    36.94s     Found 1 interrupting element:
+    t =    36.94s         Find the "“⁦bakanori.github.io⁩” Would Like to Use Your Location" Alert
+    t =    37.16s "“⁦bakanori.github.io⁩” Would Like to Use Your Location" Alert from Application 'com.apple.mobilesafari'
+    t =    37.16s     Invoking UI interruption monitors for "“⁦bakanori.github.io⁩” Would Like to Use Your Location" Alert from Application 'com.apple.mobilesafari'
+    t =    37.16s         Find the "“⁦bakanori.github.io⁩” Would Like to Use Your Location" Alert
+    t =    37.34s         Checking existence of `Button (Elements matching predicate 'userTestingAttributes CONTAINS "cancel-button"')`
+    t =    37.58s         Get all elements bound by accessibility element for: Elements matching predicate 'userTestingAttributes CONTAINS "default-button"'
+    t =    37.83s         Checking existence of `"Allow" Button`
+    t =    38.05s Default interruption handler attempting to dismiss alert by tapping "Allow" Button.
+    t =    38.05s         Tap "Allow" Button
+    t =    38.05s             Wait for com.apple.mobilesafari to idle
+    t =    38.07s             Find the "Allow" Button
+    t =    38.33s             Check for interrupting elements affecting "Allow" Button
+    t =    38.60s             Synthesize event
+    t =    38.94s             Wait for com.apple.mobilesafari to idle
+    t =    39.23s         Waiting 1.0s for Alert to not exist
+    t =    40.23s             Checking `Expect predicate `existsNoRetry == 0` for object Alert`
+    t =    40.23s                 Checking existence of `Alert`
+    t =    40.41s             Checking existence of `Alert`
+    t =    40.65s         Verifying handling...
+    t =    40.91s Confirmed successful handling of interrupting element
+    t =    40.91s     Synthesize event
+    t =    41.53s     Wait for com.apple.mobilesafari to idle
+    t =    43.17s Checking existence of `Any (First Match)`
+    t =    43.86s Find the Any (First Match)
+    t =    44.42s Checking existence of `"actionGroupCell" Cell`
+    t =    45.05s Find the "actionGroupCell" Cell
+    t =    45.81s Checking existence of `"actionGroupCell" Cell`
+    t =    46.31s Find the "actionGroupCell" Cell
+    t =    46.96s Checking existence of `"actionGroupCell" Cell`
+    t =    47.56s Find the "actionGroupCell" Cell
+    t =    48.13s Tap "actionGroupCell" Cell
+    t =    48.13s     Wait for com.apple.mobilesafari to idle
+    t =    48.14s     Find the "actionGroupCell" Cell
+    t =    48.68s     Check for interrupting elements affecting "actionGroupCell" Cell
+    t =    49.31s     Synthesize event
+    t =    50.01s     Wait for com.apple.mobilesafari to idle
+    t =    53.28s Added attachment named '11_add_sheet'
+    t =    53.29s Checking existence of `"Add" Button`
+    t =    54.33s Find the "Add" Button
+    t =    55.29s Checking existence of `"Add" Button`
+    t =    57.92s Find the "Add" Button
+    t =    59.12s Checking existence of `"Add" Button`
+    t =    59.86s Find the "Add" Button
+    t =    61.43s Find the "Add" Button
+    t =    62.02s Tap Application 'com.apple.mobilesafari'[0.00, 0.00] -> (388.0, 114.0)
+    t =    62.02s     Wait for com.apple.mobilesafari to idle
+    t =    62.08s     Find the Application 'com.apple.mobilesafari'
+    t =    62.52s     Check for interrupting elements affecting "Safari" Application
+    t =    62.90s     Synthesize event
+    t =    62.96s         Find the Application 'com.apple.mobilesafari'
+    t =    63.38s         Find the Application 'com.apple.mobilesafari'
+    t =    63.76s         Find the Application 'com.apple.mobilesafari'
+    t =    64.46s     Wait for com.apple.mobilesafari to idle
+    t =    64.47s Checking existence of `"Add" Button`
+    t =    81.60s Ignoring failure to get hierarchy for remote element in process 32907 (Error getting main window kAXErrorInvalidUIElement)
+    t =    81.61s Ignoring failure to get hierarchy for remote element in process 32857 (Error getting main window kAXErrorServerNotFound)
+    t =    83.89s Ignoring failure to get hierarchy for remote element in process 32907 (Error getting main window kAXErrorInvalidUIElement)
+    t =    83.89s Ignoring failure to get hierarchy for remote element in process 32857 (Error getting main window kAXErrorServerNotFound)
+    t =    83.90s Checking existence of `"Add" Button`
+    t =    87.60s Checking existence of `"Add" Button`
+CHECK added to the home screen
+    t =    89.72s Pressing Home button
+    t =    96.54s Waiting 40.0s for "SANPO LOG" Icon to exist
+    t =    97.54s     Checking `Expect predicate `existsNoRetry == 1` for object "SANPO LOG" Icon`
+    t =    97.55s         Checking existence of `"SANPO LOG" Icon`
+    t =   117.01s Find the "SANPO LOG" Icon
+    t =   131.36s Swipe left Application 'com.apple.springboard'
+    t =   131.36s     Wait for com.apple.springboard to idle
+    t =   131.36s     Find the Application 'com.apple.springboard'
+    t =   131.48s     Check for interrupting elements affecting " " Application
+    t =   136.45s     Synthesize event
+    t =   137.04s     Wait for com.apple.springboard to idle
+    t =   138.42s Find the "SANPO LOG" Icon
+    t =   141.39s Find the "SANPO LOG" Icon
+    t =   141.59s Find the "SANPO LOG" Icon
+    t =   142.54s Added attachment named '12_home_screen'
+    t =   142.55s Tap "SANPO LOG" Icon
+    t =   142.55s     Wait for com.apple.springboard to idle
+    t =   142.55s     Find the "SANPO LOG" Icon
+    t =   142.62s     Check for interrupting elements affecting "SANPO LOG" Icon
+    t =   142.72s     Synthesize event
+    t =   144.58s     Wait for com.apple.springboard to idle
+    t =   147.88s Waiting 2.0s for WebView (First Match) to exist
+    t =   148.97s     Checking `Expect predicate `existsNoRetry == 1` for object WebView (First Match)`
+    t =   148.98s         Checking existence of `WebView (First Match)`
+CHECK home-screen app runs as: com.apple.webapp
+    t =   149.48s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   150.06s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   150.61s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   151.16s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   151.72s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   152.39s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   152.94s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   154.00s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   155.13s Get all elements bound by index for: Elements matching predicate 'label == "いまいる町を、ぬる"'
+    t =   155.57s Checking existence of `Any (Element at index 0)`
+    t =   156.06s Find the Any (Element at index 0)
+    t =   157.93s Added attachment named '13_app_first'
+    t =   157.94s Tap "いまいる町を、ぬる" Button
+    t =   157.94s     Wait for com.apple.webapp to idle
+    t =   157.94s     Find the "いまいる町を、ぬる" Button
+    t =   158.53s     Check for interrupting elements affecting "いまいる町を、ぬる" Button
+    t =   158.61s     Synthesize event
+    t =   158.91s     Wait for com.apple.webapp to idle
+    t =   158.91s Checking existence of `Alert (First Match)`
+    t =   159.19s Get number of matches for: Descendants matching type WebView
+    t =   159.26s Checking existence of `Alert (First Match)`
+    t =   159.34s Get number of matches for: Descendants matching type WebView
+    t =   159.39s Checking existence of `"Continue" Button`
+    t =   159.42s Checking existence of `"Not Now" Button`
+    t =   159.46s Checking existence of `"Close" Button`
+    t =   159.50s Checking existence of `"Dismiss" Button`
+    t =   160.04s Checking existence of `Alert (First Match)`
+    t =   160.09s Get number of matches for: Descendants matching type WebView
+    t =   160.15s Checking existence of `Alert (First Match)`
+    t =   160.20s Get number of matches for: Descendants matching type WebView
+    t =   160.23s Checking existence of `"Continue" Button`
+    t =   160.27s Checking existence of `"Not Now" Button`
+    t =   160.31s Checking existence of `"Close" Button`
+    t =   160.34s Checking existence of `"Dismiss" Button`
+    t =   160.88s Checking existence of `Alert (First Match)`
+    t =   160.95s Get number of matches for: Descendants matching type WebView
+    t =   161.02s Checking existence of `Alert (First Match)`
+    t =   161.09s Get number of matches for: Descendants matching type WebView
+    t =   161.20s Checking existence of `"Continue" Button`
+    t =   161.28s Checking existence of `"Not Now" Button`
+    t =   161.44s Checking existence of `"Close" Button`
+    t =   161.54s Checking existence of `"Dismiss" Button`
+    t =   162.32s Checking existence of `Alert (First Match)`
+    t =   162.80s Get number of matches for: Descendants matching type WebView
+    t =   163.52s Checking existence of `Alert (First Match)`
+    t =   163.63s Get number of matches for: Descendants matching type WebView
+    t =   163.67s Checking existence of `"Continue" Button`
+    t =   163.71s Checking existence of `"Not Now" Button`
+    t =   163.76s Checking existence of `"Close" Button`
+    t =   163.82s Checking existence of `"Dismiss" Button`
+    t =   164.47s Checking existence of `Alert (First Match)`
+    t =   164.67s Get number of matches for: Descendants matching type WebView
+    t =   164.80s Checking existence of `Alert (First Match)`
+    t =   164.94s Get number of matches for: Descendants matching type WebView
+    t =   165.00s Checking existence of `"Continue" Button`
+    t =   165.04s Checking existence of `"Not Now" Button`
+    t =   165.07s Checking existence of `"Close" Button`
+    t =   165.12s Checking existence of `"Dismiss" Button`
+    t =   165.67s Get all elements bound by index for: Elements matching predicate 'label == "閉じる"'
+    t =   165.93s Checking existence of `Any (Element at index 0)`
+    t =   166.25s Find the Any (Element at index 0)
+    t =   168.81s Added attachment named '14_app_town'
+    t =   168.83s Tap "閉じる" Button
+    t =   168.83s     Wait for com.apple.webapp to idle
+    t =   168.84s     Find the "閉じる" Button
+    t =   169.21s     Check for interrupting elements affecting "閉じる" Button
+    t =   169.41s     Synthesize event
+    t =   169.74s     Wait for com.apple.webapp to idle
+    t =   171.29s Get all elements bound by index for: Elements matching predicate 'label == "あとで"'
+    t =   172.19s Get all elements bound by index for: Elements matching predicate 'label == "あとで"'
+    t =   173.04s Get all elements bound by index for: Elements matching predicate 'label == "閉じる"'
+    t =   173.43s Checking existence of `Any (Element at index 0)`
+    t =   173.77s Find the Any (Element at index 0)
+CHECK app: a page was still open — closed it
+    t =   174.24s Tap "閉じる" Button
+    t =   174.24s     Wait for com.apple.webapp to idle
+    t =   174.29s     Find the "閉じる" Button
+    t =   174.74s     Check for interrupting elements affecting "閉じる" Button
+    t =   175.11s     Synthesize event
+    t =   175.60s     Wait for com.apple.webapp to idle
+    t =   177.12s Get all elements bound by index for: Elements matching predicate 'label == "あとで"'
+    t =   178.06s Get all elements bound by index for: Elements matching predicate 'label == "あとで"'
+    t =   178.96s Get all elements bound by index for: Elements matching predicate 'label == "閉じる"'
+    t =   180.61s Checking existence of `Any (Element at index 0)`
+    t =   181.22s Find the Any (Element at index 0)
+    t =   181.67s Checking existence of `Any (Element at index 1)`
+    t =   182.24s Find the Any (Element at index 1)
+    t =   182.75s Checking existence of `Any (Element at index 2)`
+    t =   183.17s Find the Any (Element at index 2)
+    t =   184.12s Get all elements bound by index for: Elements matching predicate 'label BEGINSWITH "設定"'
+    t =   184.54s Checking existence of `Any (Element at index 0)`
+    t =   184.97s Find the Any (Element at index 0)
+    t =   185.45s Get all elements bound by index for: Elements matching predicate 'label == "さんぽの道のりを記録する"'
+    t =   185.88s Checking existence of `Any (Element at index 0)`
+    t =   186.28s Find the Any (Element at index 0)
+    t =   188.06s Added attachment named '15_app_here'
+    t =   188.07s Find the "設定（スマホとPCをそろえる・グループ・バックアップ）" Button
+    t =   188.47s Find the "さんぽの道のりを記録する" Button
+CHECK app: 設定 top 70 (status bar ends ≈ 59), さんぽ bottom 908 of 956 (home bar ≈ 34)
+    t =   188.92s Find the "設定（スマホとPCをそろえる・グループ・バックアップ）" Button
+    t =   189.34s Find the "さんぽの道のりを記録する" Button
+    t =   189.75s Tear Down
+Test Case '-[IPhoneCheck.IPhoneCheck test2_HomeScreen]' passed (190.139 seconds).
+Test Suite 'IPhoneCheck' failed at 2027-01-01 07:16:49.273.
+	 Executed 3 tests, with 1 failure (0 unexpected) in 471.532 (471.541) seconds
+Test Suite 'IPhoneCheck.xctest' failed at 2027-01-01 07:16:49.275.
+	 Executed 3 tests, with 1 failure (0 unexpected) in 471.532 (471.544) seconds
+Test Suite 'All tests' failed at 2027-01-01 07:16:49.276.
+	 Executed 3 tests, with 1 failure (0 unexpected) in 471.532 (471.546) seconds
+2027-01-01 07:17:48.784 xcodebuild[26871:90308] [MT] IDETestOperationsObserverDebug: 569.376 elapsed -- Testing started completed.
+2027-01-01 07:17:48.784 xcodebuild[26871:90308] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 07:17:48.784 xcodebuild[26871:90308] [MT] IDETestOperationsObserverDebug: 569.376 sec, +569.376 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/sanpo-log/sanpo-log/tests/ios/res-large.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started

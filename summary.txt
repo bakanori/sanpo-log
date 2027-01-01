@@ -1,0 +1,3 @@
+ok      small — iPhone SE (3rd generation) (iOS26.5)
+ok      standard — iPhone 17 (iOS26.5)
+ok      large — iPhone 17 Pro Max (iOS26.5)

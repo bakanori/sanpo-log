@@ -1,0 +1,19 @@
+screen 402×874 pt, site https://bakanori.github.io/sanpo-log/
+closed a Safari tip
+Safari: the first screen (いまいる町を、ぬる)
+asked: "“⁦bakanori.github.io⁩” Would Like to Use Your Location" → Allow
+Safari: the town's page opened
+pinch on the town's page: the screen stayed: true
+Safari: a card is out (あとで)
+さんぽ: はじめる
+さんぽ: walked 13 points
+pinch: scale 200 m → 100 m; 設定 stayed: true
+drag: 設定 stayed: true
+asked: "“⁦bakanori.github.io⁩” Would Like to Use Your Location" → Allow
+Safari: the page opened again, looking for Share
+Safari menu: More
+added to the home screen
+home-screen app runs as: com.apple.webapp
+asked: "“⁦bakanori.github.io⁩” Would Like to Use Your Location" → Allow
+app: a page was still open — closed it
+app: 設定 top 70 (status bar ends ≈ 59), さんぽ bottom 826 of 874 (home bar ≈ 34)
