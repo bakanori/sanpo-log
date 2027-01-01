@@ -200,9 +200,16 @@ final class IPhoneCheck: XCTestCase {
         if let wgo = ready(wweb, "label == 'いまいる町を、ぬる'", timeout: 30) {
             Thread.sleep(forTimeInterval: 1.5); shot("app_first")
             wgo.tap(); answer([wa, springboard], for: 6)
-            if let x = ready(wweb, "label == '閉じる'", timeout: 25) { Thread.sleep(forTimeInterval: 2); shot("app_town"); x.tap(); Thread.sleep(forTimeInterval: 1.5) }
+            var x = ready(wweb, "label == '閉じる'", timeout: 25)
+            if x == nil { note("app: the town's page is slow — waiting more"); answer([wa, springboard], for: 4); x = ready(wweb, "label == '閉じる'", timeout: 30) }   // v2.38.3: a cold home-screen app can be slow to find where it is
+            if let x = x { Thread.sleep(forTimeInterval: 2); shot("app_town"); x.tap(); Thread.sleep(forTimeInterval: 1.5) }
         } else { note("app: its first screen did not come"); dump(wa, "webapp_first") }
-        let ws = ready(wweb, "label BEGINSWITH '設定'", timeout: 10), walk = ready(wweb, "label == 'さんぽの道のりを記録する'", timeout: 10)
+        // v2.38.3: whatever is still over the map (a late page, a card): close it, like a person would
+        for _ in 0..<2 {
+            if let c = ready(wweb, "label == 'あとで'", timeout: 1) { note("app: a card is out (あとで)"); c.tap(); Thread.sleep(forTimeInterval: 1) }
+            if let x = ready(wweb, "label == '閉じる'", timeout: 1) { note("app: a page was still open — closed it"); x.tap(); Thread.sleep(forTimeInterval: 1.5) }
+        }
+        let ws = ready(wweb, "label BEGINSWITH '設定'", timeout: 15), walk = ready(wweb, "label == 'さんぽの道のりを記録する'", timeout: 10)
         Thread.sleep(forTimeInterval: 1); shot("app_here")
         // the safe areas: the status bar (Dynamic Island 59 pt, notch 47, none 20) and the home bar (34 pt on a phone without a home button)
         let island = screen.height >= 852, notch = screen.height >= 812
