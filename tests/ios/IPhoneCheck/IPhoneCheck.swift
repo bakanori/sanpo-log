@@ -23,7 +23,14 @@ final class IPhoneCheck: XCTestCase {
         return (lat, lng)
     }
 
-    override func setUp() { continueAfterFailure = true }
+    // v2.38.3: two tests on the same iPhone, in order — 1 Safari (the site, the walk, fingers), 2 the home screen.
+    // Safari's Share sheet sometimes drops the test (no reason written, then a fresh iPhone from the start);
+    // now only test 2 is run again (xcodebuild -retry-tests-on-failure), on the same iPhone, and its notes say so.
+    override func setUp() {
+        continueAfterFailure = true
+        if let t = try? String(contentsOfFile: shots + "/notes.txt", encoding: .utf8), !t.isEmpty { notes = t.components(separatedBy: "\n") }
+        n = ((try? FileManager.default.contentsOfDirectory(atPath: shots)) ?? []).filter { $0.hasSuffix(".png") }.count
+    }
     override func tearDown() { save() }
 
     func note(_ s: String) { print("CHECK " + s); notes.append(s); save() }
@@ -90,7 +97,7 @@ final class IPhoneCheck: XCTestCase {
         return t.exists ? t.label : "?"
     }
 
-    @MainActor func testIPhone() throws {
+    @MainActor func test1_Safari() throws {
         let screen = XCUIScreen.main.screenshot().image.size
         note("screen \(Int(screen.width))×\(Int(screen.height)) pt, site \(site)")
         put(start)
@@ -159,6 +166,20 @@ final class IPhoneCheck: XCTestCase {
         let f2 = frame(setting); shot("drag")
         note("drag: 設定 stayed: \(f1 == f2)")
         XCTAssertEqual(f1, f2, "dragging the map scrolled the page itself")
+        try? "1".write(toFile: shots + "/safari-done.txt", atomically: true, encoding: .utf8)
+    }
+
+    @MainActor func test2_HomeScreen() throws {
+        let screen = XCUIScreen.main.screenshot().image.size
+        let tf = shots + "/home-tries.txt", k = (Int((try? String(contentsOfFile: tf, encoding: .utf8)) ?? "0") ?? 0) + 1
+        try? String(k).write(toFile: tf, atomically: true, encoding: .utf8)
+        guard FileManager.default.fileExists(atPath: shots + "/safari-done.txt") else { XCTFail("test 1 did not reach the end"); return }
+        if k > 1 {   // the last go stopped partway: clear what it left open
+            note("home screen: once more (go \(k))")
+            safari.activate(); Thread.sleep(forTimeInterval: 2)
+            _ = tapFirst([safari.buttons["Cancel"], safari.buttons["Close"], safari.buttons["Done"]], wait: 2)
+        }
+        Thread.sleep(forTimeInterval: 2)
 
         // 5. ホーム画面に追加 → open it from the home screen
         guard addToHomeScreen() else { shot("add_failed"); XCTFail("could not add to the home screen"); return }
@@ -227,6 +248,7 @@ final class IPhoneCheck: XCTestCase {
 
     @MainActor func addOnce() -> Bool {
         safari.activate(); Thread.sleep(forTimeInterval: 1)
+        note("Safari: looking for Share")   // v2.38.3: so a stop here is seen in the notes
         let share = NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")
         var got = tapFirst([safari.buttons.matching(share).firstMatch])
         if got == nil {   // newer Safari: the ⋯ menu first, then Share
