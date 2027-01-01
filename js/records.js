@@ -24,6 +24,7 @@ function cleanPlace(r) {
   const o = { n: String(r.n || ''), l: String(r.l || ''), v: !!r.v, u: +r.u || 0 };
   if (Array.isArray(r.ll) && r.ll.length === 2 && r.ll.every(v => Number.isFinite(+v))) o.ll = r.ll.map(Number);
   if (r.h) o.h = 1;   // 家の町 (v2.28.0)
+  if (o.v && +r.vd > 0) o.vd = +r.vd;   // v2.38.2: the day it became 行った (u moves with every edit; 「○年のさんぽ」 counts by this)
   return o;
 }
 function cleanNote(x) {
@@ -112,9 +113,9 @@ const Store = {
     const pl = { v: false, u: 0, ...(cur || {}), n: info.n, l: info.l, ll: info.ll.map(v => Math.round(v * 1e5) / 1e5) };
     this.places.set(k, pl); return pl;
   },
-  setVisited(k, v) { const pl = this.ensurePlace(k) || cleanPlace({}); this.places.set(k, { ...pl, v: !!v, u: Date.now() }); if (v) msPoke = { t: Date.now(), ks: [k] }; this.commit(); },
+  setVisited(k, v) { const pl = this.ensurePlace(k) || cleanPlace({}), o = { ...pl, v: !!v, u: Date.now() }; if (!v) delete o.vd; else if (!pl.v) o.vd = o.u; this.places.set(k, o); if (v) msPoke = { t: Date.now(), ks: [k] }; this.commit(); },
   setHome(k, on) { const pl = this.ensurePlace(k) || cleanPlace({}), o = { ...pl, u: Date.now() }; if (on) o.h = 1; else delete o.h; this.places.set(k, o); this.commit(); },
-  setVisitedMany(keys) { const ks = []; for (const k of keys) { const pl = this.ensurePlace(k); if (pl && !pl.v) { this.places.set(k, { ...pl, v: true, u: Date.now() }); ks.push(k); } } if (ks.length) msPoke = { t: Date.now(), ks }; this.commit(); },
+  setVisitedMany(keys) { const ks = []; for (const k of keys) { const pl = this.ensurePlace(k); if (pl && !pl.v) { const t = Date.now(); this.places.set(k, { ...pl, v: true, u: t, vd: t }); ks.push(k); } } if (ks.length) msPoke = { t: Date.now(), ks }; this.commit(); },
   putNote(n) { this.ensurePlace(n.k); this.notes.set(n.id, cleanNote({ ...n, u: Date.now() })); if (n.k) msPoke = { t: Date.now(), ks: [n.k] }; this.commit(); },
   delNote(id) { this.notes.delete(id); this.deleted.set('n:' + id, Date.now()); this.commit(); },
   putWalk(d, w) {
