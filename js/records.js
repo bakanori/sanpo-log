@@ -213,9 +213,18 @@ const Thumbs = {
     this.memS.set(x, s);
     return s;
   },
-  async put(id, d, up, s) {
+  full: false,
+  async put(id, d, up, s) {   // v2.39.0: says whether it was really stored (the device can be full)
+    try {
+      const o = await this.os('readwrite'), tx = o.transaction;
+      const done = new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); });   // stored only once the whole write is done
+      o.put(s ? { d, s } : { d }, id); await done;
+    } catch (e) {
+      this.full = !!e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message || e)));
+      this.mem.delete(id); this.memS.delete(id); return false;
+    }
     this.mem.set(id, d); if (s) this.memS.set(id, s);
-    try { await idbReq((await this.os('readwrite')).put(s ? { d, s } : { d }, id)); } catch (e) {}
+    return true;
   },
   async del(ids) {
     for (const id of ids || []) {
@@ -297,8 +306,9 @@ function pickPhotos(max, done, cam) {   // must start inside a tap. cam: straigh
     const fs = [...inp.files].slice(0, Math.max(1, max)); inp.remove();
     if (!fs.length) return;
     toast('写真を、のこす大きさにしています…');
-    const out = []; for (const f of fs) { try { const t = await makeThumb(f); if (cam) t.file = f; out.push(t); } catch (e) {} }   // a shot keeps its file: for スマホのアルバムにも保存
-    out.length ? done(out) : toast('この写真は読み込めませんでした');
+    const out = []; let bad = 0; for (const f of fs) { try { const t = await makeThumb(f); if (cam) t.file = f; out.push(t); } catch (e) { bad++; } }   // a shot keeps its file: for スマホのアルバムにも保存
+    if (out.length) done(out);
+    if (bad) setTimeout(() => toast(fs.length === 1 ? 'この写真は読み込めませんでした（形式が合わないか、こわれているかもしれません）' : `写真 ${bad} 枚は読み込めませんでした（形式が合わないか、こわれているかもしれません）。ほかの写真は入れました`, 5200), out.length ? 1200 : 0);
   };
   inp.click();
 }
