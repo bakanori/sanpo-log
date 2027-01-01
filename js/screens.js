@@ -1482,8 +1482,9 @@ const Year = {
   KEY: 'sanpo-yr',
   sum(Y, days) {
     const ds = days.filter(d => d.startsWith(Y + '-')), a = new Date(Y, 0, 1).getTime(), b = new Date(Y + 1, 0, 1).getTime();
-    const ts = [...Store.places].filter(([k, pl]) => pl && pl.v && k[0] === 't' && pl.u >= a && pl.u < b).map(([k]) => k);
-    const ms = [...Store.places].filter(([k, pl]) => pl && pl.v && k[0] === 'm' && pl.u >= a && pl.u < b).map(([k]) => k);
+    const at = pl => pl.vd || pl.u, yr = (k, pl, c) => pl && pl.v && k[0] === c && at(pl) >= a && at(pl) < b;   // v2.38.2: the day it became 行った, when known
+    const ts = [...Store.places].filter(([k, pl]) => yr(k, pl, 't')).map(([k]) => k);
+    const ms = [...Store.places].filter(([k, pl]) => yr(k, pl, 'm')).map(([k]) => k);
     const mo = {}; ds.forEach(d => { const m = +d.slice(5, 7); mo[m] = (mo[m] || 0) + 1; });
     const best = Object.keys(mo).sort((x, y) => mo[y] - mo[x] || x - y)[0];
     return { Y, days: ds.length, towns: ts.length, munis: uniq([...ts, ...ms].map(k => k.slice(1, 6))).length, best: best ? +best : 0 };
