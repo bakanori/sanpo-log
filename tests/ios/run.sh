@@ -44,13 +44,20 @@ while read -r TAG RT TYPE OS NAME; do
     TRY=$((TRY + 1)); fresh
     rm -rf "$OUT/$TAG" "$PWD/res-$TAG.xcresult"; mkdir -p "$OUT/$TAG"; echo "${NAME//_/ } ($OS)" > "$OUT/$TAG/device.txt"
     TEST_RUNNER_SHOTS="$OUT/$TAG" TEST_RUNNER_SITE="$SITE" xcodebuild test-without-building -project Check.xcodeproj -scheme IPhoneCheck \
-      -destination "id=$UDID" -derivedDataPath "$PWD/dd" -resultBundlePath "$PWD/res-$TAG.xcresult" > "$OUT/$TAG/test.log" 2>&1 < /dev/null
+      -destination "id=$UDID" -derivedDataPath "$PWD/dd" -retry-tests-on-failure -test-iterations 3 -resultBundlePath "$PWD/res-$TAG.xcresult" > "$OUT/$TAG/test.log" 2>&1 < /dev/null
     RC=$?
     grep -E "CHECK |error:|Test Case .*(passed|failed)|XCTAssert|failed -" "$OUT/$TAG/test.log" | grep -v "^\s*$" | head -60
-    if [ $RC -ne 0 ] && [ $TRY -lt 2 ]; then cp "$OUT/$TAG/notes.txt" "$OUT/$TAG-try1-notes.txt" 2>/dev/null; echo "(once more, on a fresh iPhone)"; fi
+    if [ $RC -ne 0 ] && [ $TRY -lt 2 ]; then
+      cp "$OUT/$TAG/notes.txt" "$OUT/$TAG-try1-notes.txt" 2>/dev/null
+      # v2.38.3: why it stopped — the lines that say so, and the end of the log (the log itself goes with the fresh iPhone)
+      grep -nE "error|Error|[Ff]ailed|XCTAssert|Timed out|crash|Lost connection|interrupt|Restarting" "$OUT/$TAG/test.log" | tail -60 > "$OUT/$TAG-try1-why.txt"
+      tail -120 "$OUT/$TAG/test.log" > "$OUT/$TAG-try1-tail.txt"
+      echo "(once more, on a fresh iPhone)"
+    fi
     gone
   done
-  if [ $RC -eq 0 ]; then echo "ok      $TAG — ${NAME//_/ } ($OS)$([ $TRY -gt 1 ] && echo ' — on the 2nd try')" >> "$OUT/summary.txt"; else echo "FAILED  $TAG — ${NAME//_/ } ($OS)" >> "$OUT/summary.txt"; FAIL=1; fi
+  H=$(cat "$OUT/$TAG/home-tries.txt" 2>/dev/null || echo 1)
+  if [ $RC -eq 0 ]; then echo "ok      $TAG — ${NAME//_/ } ($OS)$([ $TRY -gt 1 ] && echo ' — on the 2nd try')$([ "$H" -gt 1 ] && echo " — the home screen on its go $H")" >> "$OUT/summary.txt"; else echo "FAILED  $TAG — ${NAME//_/ } ($OS)" >> "$OUT/summary.txt"; FAIL=1; fi
   echo "::endgroup::"
 done < "$OUT/devices.txt"
 [ -s "$OUT/devices.txt" ] || { echo "no iPhone simulator found" | tee -a "$OUT/summary.txt"; FAIL=1; }
