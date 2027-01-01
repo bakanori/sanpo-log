@@ -1237,9 +1237,14 @@ function importText(s) {
     const o = JSON.parse(s);
     if (!o || (typeof o.r !== 'object' && typeof o.notes !== 'object' && typeof o.places !== 'object')) throw 0;
     const n = Store.absorb(o);
-    if (o.thumbs && typeof o.thumbs === 'object') for (const [id, d] of Object.entries(o.thumbs)) if (/^t[a-z0-9]{6,40}$/.test(id) && /^data:image\//.test(d)) Thumbs.put(id, d);
-    Store.commit();
-    toast(Store.newer ? `メモ ${n} 件を戻しました（新しいアプリで作られた記録です。アプリを開き直すと、すべて読めます）` : `バックアップから、メモ ${n} 件を戻しました`, 4000); closePanel('modal');
+    Store.commit();   // the memos first: they are kept even if a photo can't be
+    toast(Store.newer ? `メモ ${n} 件を戻しました（新しいアプリで作られた記録です。アプリを開き直すと、すべて読めます）` : `バックアップから、メモ ${n} 件を戻しました`, 4000);
+    if (o.thumbs && typeof o.thumbs === 'object') (async () => {   // v2.39.0: photos join the ones already here (same name = the same photo); none here is removed
+      let got = 0, lost = 0;
+      for (const [id, d] of Object.entries(o.thumbs)) if (/^t[a-z0-9]{6,40}$/.test(id) && /^data:image\//.test(d)) { if (await Thumbs.put(id, d)) got++; else lost++; }
+      if (got) refreshPanels();
+      if (lost) toast(Thumbs.full ? `この端末の空きが足りず、写真 ${lost} 枚を戻せませんでした（メモは戻しています）` : `写真 ${lost} 枚を戻せませんでした（メモは戻しています）`, 6000);
+    })(); closePanel('modal');
   } catch (e) { toast('読み込めませんでした（形式を確認してください）'); }
 }
 $('#mShare').onclick = async () => {
